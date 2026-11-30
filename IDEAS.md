@@ -1,0 +1,63 @@
+# Smart Savings Android — Ideas & Roadmap
+
+Current version: **v1.0.5** (Google Sheets integration added).
+
+## ✅ Already implemented
+
+- MVP (Dashboard, Wallet, Crédits, Insights, Settings).
+- Google Drive sync (appData, JSON snapshot, revision/conflict handling).
+- Google Sheets sync (SheetsService, spreadsheets scope, syncToSheets).
+- OCR (ML Kit on-device).
+- SMS bank auto-import (manual + receiver + dedup).
+- Two-way debt/loan tracking (owed_to_me / i_owe, partial payments, due dates, reminders, interest).
+- Financial Health Score (0–100).
+- Cash-Flow Forecast (30 days, actual + recurring).
+- Anomaly alerts (MAD median outlier detection).
+- Adaptive budgets (50/30/20 insight).
+- Recurring expense auto-generation.
+- Gamification (streaks, points, badges).
+- Android widget.
+- Dark / Light theme.
+- Biometric lock (partial).
+- JSON export/import fallback.
+- README + GitHub releases.
+
+## 💡 Proposed — Algorithmic / Smart
+
+1. **AI Budget Advisor** — smart suggestions ("cut X from Y").
+2. **Safe-to-spend** — how much can be spent today without breaking the plan?
+3. **Emergency Fund tracker** — target 6 months, ETA.
+4. **Net Worth** — assets − debts + investments.
+5. **Goal Savings Planner** — required monthly contribution toward a goal.
+6. **Scenario Simulator** — "what if I save X?" / "what if X costs me?".
+7. **Spending Persona** — spending type profile.
+8. **Category predictor** — suggest category before typing.
+9. **Subscription detection** — unused subscriptions.
+10. **Cashflow timeline** — detailed monthly timeline.
+
+## 🛠️ Proposed — UX / Product
+
+11. **AI Chat "ask your finances"**.
+12. **Monthly PDF report** — ready statement.
+13. **Voice commands** (quick add).
+14. **Quick-add tile + shortcut**.
+15. **Bill reminders + calendar**.
+16. **Split bills** (with existing debts).
+17. **Receipt manager** (images on Drive).
+18. **Reconciliation** (vs bank balance).
+19. **Budget rollovers** — unspent carries forward.
+20. **Onboarding + import from iOS app**.
+
+## 🔗 Proposed — Integration / Sync
+
+21. **CSV / OFX / QIF import** (bank statements).
+22. **Multi-currency conversion** (rates).
+23. **Shared / family budgets**.
+24. **Auto-backup + version history** (already partly; improve).
+25. **Encrypted export** (already partly; improve).
+
+## 🎮 Proposed — Gamification / Security
+
+26. **Challenges + rewards**.
+27. **Biometric + PIN enforcement**.
+28. **Dark/Light + custom themes**.
