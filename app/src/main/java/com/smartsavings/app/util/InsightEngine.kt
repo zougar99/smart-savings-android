@@ -79,6 +79,16 @@ object InsightEngine {
             }
         }
 
+        if (summary.monthIncome > 0.0) {
+            val wantsBudget = summary.monthIncome * 0.3
+            out += Insight(
+                "Budget adaptatif",
+                "Règle 50/30/20 : ${MoneyFormatter.format(wantsBudget)} prévus pour vos envies ce mois-ci.",
+                "🎯",
+                "info"
+            )
+        }
+
         val top = summary.categorySpending.maxByOrNull { it.value }
         if (top != null) {
             out += Insight(
