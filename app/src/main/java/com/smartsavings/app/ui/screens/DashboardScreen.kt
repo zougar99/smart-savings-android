@@ -60,6 +60,13 @@ fun DashboardScreen(
     val debtSummary by vm.debtSummary.collectAsState()
     val insights by vm.insights.collectAsState()
     val forecast by vm.forecast.collectAsState()
+    val safe by vm.safeToSpend.collectAsState()
+    val emergency by vm.emergencyFund.collectAsState()
+    val netWorth by vm.netWorth.collectAsState()
+    val goalPlan by vm.goalPlan.collectAsState()
+    val persona by vm.spendingPersona.collectAsState()
+    val subscriptions by vm.subscriptions.collectAsState()
+    val rollovers by vm.rollovers.collectAsState()
     val currency = settings?.currency ?: "MAD"
     val monthLabel = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH))
 
@@ -138,6 +145,30 @@ fun DashboardScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+            }
+        }
+        item {
+            SectionCard("Plan intelligent") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MiniBalance("Safe-to-spend/j", MoneyFormatter.compact(safe.daily, currency), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                    MiniBalance("Net worth", MoneyFormatter.compact(netWorth.total, currency), Color(0xFF0E9F6E), Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MiniBalance("Fonds urgence", "${String.format("%.1f", emergency.monthsCovered)} mois", Color(0xFFE8A317), Modifier.weight(1f))
+                    MiniBalance("Persona", persona, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+                val goalText = if (goalPlan.monthsToGoal == Int.MAX_VALUE) "Objectif: ajuster budget" else "Objectif: ${MoneyFormatter.compact(goalPlan.monthlyNeeded, currency)}/mois · ~${goalPlan.monthsToGoal} mois"
+                Text(goalText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (subscriptions.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Abonnements détectés: " + subscriptions.joinToString { it.name }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (rollovers.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("Rollover: " + rollovers.take(2).joinToString { "${it.category} ${MoneyFormatter.compact(it.unspent, currency)}" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

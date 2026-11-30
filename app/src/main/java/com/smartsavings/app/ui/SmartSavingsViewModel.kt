@@ -20,6 +20,9 @@ import com.smartsavings.app.util.DebtMath
 import com.smartsavings.app.util.ExpenseCategorizer
 import com.smartsavings.app.util.InsightEngine
 import com.smartsavings.app.util.CashflowForecast
+import com.smartsavings.app.util.FinanceTools
+import com.smartsavings.app.util.HealthScore
+import com.smartsavings.app.util.MoneyFormatter
 import com.smartsavings.app.util.SmsParser
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +51,31 @@ class SmartSavingsViewModel(
     val forecast = combine(repo.observeExpenses(), repo.observeRecurring()) { expenses, recurring ->
         CashflowForecast.totalForecastExpense(now = System.currentTimeMillis(), expenses = expenses, recurring = recurring)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
+
+    val safeToSpend = dashboard.map { d ->
+        FinanceTools.safeToSpend(d.monthIncome, d.monthExpenses)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FinanceTools.SafeToSpend(0.0, 0.0, 30))
+
+    val emergencyFund = dashboard.map { d ->
+        FinanceTools.emergencyFund(d.savingsCurrent, d.monthExpenses)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FinanceTools.EmergencyFund(0.0, 6, 0.0, 0.0))
+
+    val netWorth = combine(settings, debts) { s, debtList ->
+        FinanceTools.netWorth(s?.savingsCurrent ?: 0.0, debtList)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FinanceTools.NetWorth(0.0, 0.0, 0.0, 0.0))
+
+    val goalPlan = dashboard.map { d ->
+        FinanceTools.goalPlan(d.savingsCurrent, d.savingsGoal, d.monthIncome, d.monthExpenses)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FinanceTools.GoalPlan(0.0, 0, false))
+
+    val spendingPersona = dashboard.map { d -> FinanceTools.spendingPersona(d.categorySpending) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "Nouveau")
+
+    val subscriptions = expenses.map { FinanceTools.detectSubscriptions(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val rollovers = combine(expenses, budgets) { exp, bud -> FinanceTools.budgetRollovers(exp, bud) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun addExpense(amount: Double, category: String, note: String, source: String = "manual", date: Long = System.currentTimeMillis()) =
         viewModelScope.launch { repo.addExpense(amount, category, note, source, date) }
@@ -218,6 +246,83 @@ class SmartSavingsViewModel(
     }
 
     fun setCurrency(code: String) = viewModelScope.launch { repo.updateSettings { it.copy(currency = code) } }
+
+    fun simulateSave(monthlySave: Double): Int {
+        val d = dashboard.value
+        return FinanceTools.scenarioSave(d.savingsCurrent, d.savingsGoal, monthlySave)
+    }
+
+    fun simulateExpense(extra: Double): Double {
+        val d = dashboard.value
+        return FinanceTools.scenarioExpense(d.monthIncome, d.monthExpenses, extra)
+    }
+
+    fun askFinance(question: String): String {
+        val q = question.lowercase()
+        val d = dashboard.value
+        val currency = settings.value?.currency ?: "MAD"
+        val safe = safeToSpend.value
+        val nw = netWorth.value
+        val ef = emergencyFund.value
+        val plan = goalPlan.value
+        return when {
+            listOf("safe", "combien", "depens", "dépenser", "aujourd", "jour").any { q.contains(it) } ->
+                "Safe-to-spend: ${MoneyFormatter.format(safe.daily, currency)}/jour, ${MoneyFormatter.format(safe.remainingThisMonth, currency)} restants ce mois (${safe.daysLeft} jours)."
+            listOf("net", "patrimoine", "worth").any { q.contains(it) } ->
+                "Net worth: ${MoneyFormatter.format(nw.total, currency)} (épargne ${MoneyFormatter.format(nw.savings, currency)} + on me doit ${MoneyFormatter.format(nw.owedToMe, currency)} - je dois ${MoneyFormatter.format(nw.iOwe, currency)})."
+            listOf("urgence", "emergency", "fonds").any { q.contains(it) } ->
+                "Fonds d'urgence: ${String.format("%.1f", ef.monthsCovered)} mois couverts / cible ${ef.targetMonths} mois. Manque ${MoneyFormatter.format(ef.gap, currency)}."
+            listOf("objectif", "goal", "eparg", "éparg").any { q.contains(it) } ->
+                if (plan.monthsToGoal == Int.MAX_VALUE) "Objectif: augmentez vos revenus ou réduisez les dépenses pour atteindre l'objectif."
+                else "Objectif: ${MoneyFormatter.format(plan.monthlyNeeded, currency)}/mois pendant ~${plan.monthsToGoal} mois."
+            listOf("abonnement", "subscription").any { q.contains(it) } ->
+                subscriptions.value.takeIf { it.isNotEmpty() }?.joinToString("; ") { "${it.name} ~${MoneyFormatter.format(it.amount, currency)} (${it.count}x)" }
+                    ?: "Aucun abonnement récurrent détecté."
+            listOf("score", "santé", "health").any { q.contains(it) } ->
+                "Score santé: ${d.healthScore}/100 (${HealthScore.label(d.healthScore)})."
+            else ->
+                "Je peux répondre sur: safe-to-spend, net worth, fonds d'urgence, objectif, abonnements, score santé."
+        }
+    }
+
+    fun exportCsv(onReady: (String) -> Unit) = viewModelScope.launch { onReady(repo.exportCsv()) }
+
+    fun importCsv(raw: String) = viewModelScope.launch {
+        runCatching {
+            val lines = raw.lineSequence().filter { it.isNotBlank() }.toList()
+            if (lines.isEmpty()) return@launch
+            val body = if (lines.first().lowercase().contains("date") && lines.first().lowercase().contains("amount")) lines.drop(1) else lines
+            for (line in body) {
+                val cols = parseCsvLine(line)
+                if (cols.size < 4) continue
+                val date = runCatching { java.time.LocalDate.parse(cols[0].trim()).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrElse { System.currentTimeMillis() }
+                val category = cols.getOrNull(1)?.trim().orEmpty().ifBlank { "Other" }
+                val note = cols.getOrNull(2)?.trim().orEmpty()
+                val amount = cols.getOrNull(3)?.replace(',', '.')?.toDoubleOrNull() ?: continue
+                val source = cols.getOrNull(5)?.trim().orEmpty().ifBlank { "import" }
+                if (amount > 0) repo.addExpense(amount, category, note, source, date)
+            }
+        }
+    }
+
+    private fun parseCsvLine(line: String): List<String> {
+        val out = mutableListOf<String>()
+        val cur = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                c == '"' && inQuotes && i + 1 < line.length && line[i + 1] == '"' -> { cur.append('"'); i++ }
+                c == '"' -> inQuotes = !inQuotes
+                c == ',' && !inQuotes -> { out += cur.toString(); cur.clear() }
+                else -> cur.append(c)
+            }
+            i++
+        }
+        out += cur.toString()
+        return out
+    }
 
     companion object {
         fun factory(repo: SmartSavingsRepository, container: AppContainer? = null): ViewModelProvider.Factory =

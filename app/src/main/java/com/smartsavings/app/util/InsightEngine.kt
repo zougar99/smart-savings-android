@@ -4,6 +4,7 @@ import com.smartsavings.app.data.DashboardSummary
 import com.smartsavings.app.data.DebtEntity
 import com.smartsavings.app.data.ExpenseEntity
 import com.smartsavings.app.util.HealthScore
+import com.smartsavings.app.util.FinanceTools
 
 data class Insight(val title: String, val message: String, val icon: String, val tone: String = "info")
 
@@ -181,6 +182,25 @@ object InsightEngine {
                     "🏔️", "info"
                 )
             }
+        }
+
+        // AI Budget Advisor / smart tips
+        if (summary.monthIncome > 0 && summary.monthExpenses > 0) {
+            val safe = FinanceTools.safeToSpend(summary.monthIncome, summary.monthExpenses)
+            out += Insight("Safe-to-spend", "Vous pouvez dépenser environ ${MoneyFormatter.format(safe.daily)}/jour pour le reste du mois.", "🧭", "info")
+            val ef = FinanceTools.emergencyFund(summary.savingsCurrent, summary.monthExpenses)
+            if (ef.monthsCovered < 1.0) {
+                out += Insight("Fonds d'urgence", "Couvrez au moins 1 mois de dépenses. Manque ${MoneyFormatter.format(ef.gap)} pour 6 mois.", "🛟", "warn")
+            }
+            val top = summary.categorySpending.maxByOrNull { it.value }
+            if (top != null && summary.monthExpenses > 0 && top.value / summary.monthExpenses > 0.4) {
+                out += Insight("Conseil budget", "Réduisez ${top.key} de 10% pour économiser ~${MoneyFormatter.format(top.value * 0.1)} ce mois-ci.", "💡", "warn")
+            }
+        }
+        val subs = FinanceTools.detectSubscriptions(expenses)
+        if (subs.isNotEmpty()) {
+            val s = subs.first()
+            out += Insight("Abonnement détecté", "${s.name} revient ~${MoneyFormatter.format(s.amount)} (${s.count}x). Vérifiez s'il est utile.", "🔁", "info")
         }
         return out
     }

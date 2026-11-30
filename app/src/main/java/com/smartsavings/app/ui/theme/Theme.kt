@@ -67,6 +67,23 @@ private val DarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
+private val OceanColors = lightColorScheme(
+    primary = Color(0xFF0077B6),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFCAF0F8),
+    onPrimaryContainer = Color(0xFF003049),
+    secondary = Color(0xFF00B4D8),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD8F3FF),
+    onSecondaryContainer = Color(0xFF003049),
+    tertiary = Color(0xFFFFB703),
+    background = Color(0xFFF1FAFE),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF102A43),
+    surfaceVariant = Color(0xFFD9EEF7),
+    onSurfaceVariant = Color(0xFF486581)
+)
+
 private val SmartShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -83,7 +100,7 @@ fun SmartSavingsTheme(
 ) {
     val dark = when (appearance) {
         "dark" -> true
-        "light" -> false
+        "light", "ocean" -> false
         else -> isSystemInDarkTheme()
     }
     val context = LocalContext.current
@@ -91,6 +108,7 @@ fun SmartSavingsTheme(
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
+        appearance == "ocean" -> OceanColors
         dark -> DarkColors
         else -> LightColors
     }

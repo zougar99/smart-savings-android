@@ -29,6 +29,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,7 +56,11 @@ private val currencies = listOf("MAD", "EUR", "USD", "GBP", "CHF", "CAD", "AED")
 fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val settings by vm.settings.collectAsState()
+    val dashboard by vm.dashboard.collectAsState()
+    val expenses by vm.expenses.collectAsState()
     var exportStatus by remember { mutableStateOf<String?>(null) }
+    var convAmount by remember { mutableStateOf("100") }
+    var convTo by remember { mutableStateOf("EUR") }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -80,6 +85,42 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         }
     }
 
+    val csvExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) {
+            vm.exportCsv { csv ->
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) }
+                }.onSuccess { exportStatus = "CSV exporté." }
+                    .onFailure { exportStatus = "CSV échoué : ${it.message}" }
+            }
+        }
+    }
+
+    val csvImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    val text = BufferedReader(InputStreamReader(input)).readText()
+                    vm.importCsv(text)
+                }
+            }.onSuccess { exportStatus = "CSV importé." }
+                .onFailure { exportStatus = "CSV import échoué : ${it.message}" }
+        }
+    }
+
+    val pdfExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    com.smartsavings.app.util.ReportUtils.writeMonthlyPdf(
+                        context, out, dashboard, expenses, settings?.currency ?: "MAD"
+                    )
+                }
+            }.onSuccess { exportStatus = "PDF exporté." }
+                .onFailure { exportStatus = "PDF échoué : ${it.message}" }
+        }
+    }
+
     val smsPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.toggleSmsAuto(true)
     }
@@ -100,7 +141,7 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
 
         SectionCard("Apparence") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("system" to "Système", "light" to "Clair", "dark" to "Sombre").forEach { (value, label) ->
+                listOf("system" to "Système", "light" to "Clair", "dark" to "Sombre", "ocean" to "Ocean").forEach { (value, label) ->
                     FilterChip(
                         selected = settings?.appearance == value,
                         onClick = { vm.updateAppearance(value) },
@@ -137,6 +178,20 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                     )
                 }
             }
+        }
+
+        SectionCard("Multi-devises (conversion)") {
+            val from = settings?.currency ?: "MAD"
+            OutlinedTextField(value = convAmount, onValueChange = { convAmount = it }, label = { Text("Montant ($from)") }, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                currencies.filter { it != from }.take(4).forEach { code ->
+                    FilterChip(selected = convTo == code, onClick = { convTo = code }, label = { Text(code) })
+                }
+            }
+            val amt = convAmount.replace(',', '.').toDoubleOrNull() ?: 0.0
+            val converted = com.smartsavings.app.util.CurrencyConverter.convert(amt, from, convTo)
+            Text("≈ ${String.format("%.2f", converted)} $convTo", fontWeight = FontWeight.SemiBold)
+            Text("Taux indicatifs statiques (offline).", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         DriveSyncSection(vm)
@@ -205,23 +260,22 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             )
         }
 
-        SectionCard("Sauvegarde locale") {
+        SectionCard("Sauvegarde & exports") {
             Text(
-                "Exportez un fichier JSON lisible sur un autre appareil, sans passer par le cloud.",
+                "JSON (complet), CSV (dépenses), PDF (rapport mensuel).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { exportLauncher.launch("smart-savings-backup.json") }) {
-                    Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Exporter")
-                }
-                OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }) {
-                    Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Importer")
-                }
+                Button(onClick = { exportLauncher.launch("smart-savings-backup.json") }) { Text("Export JSON") }
+                OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }) { Text("Import JSON") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { csvExportLauncher.launch("smart-savings-expenses.csv") }) { Text("Export CSV") }
+                OutlinedButton(onClick = { csvImportLauncher.launch(arrayOf("text/*", "text/csv", "application/csv")) }) { Text("Import CSV") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pdfExportLauncher.launch("smart-savings-report.pdf") }) { Text("Export PDF") }
             }
             exportStatus?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)

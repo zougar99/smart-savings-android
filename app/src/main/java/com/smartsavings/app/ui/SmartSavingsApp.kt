@@ -30,7 +30,7 @@ import com.smartsavings.app.ui.screens.WalletScreen
 private data class Tab(val label: String, val icon: ImageVector)
 
 @Composable
-fun SmartSavingsApp(vm: SmartSavingsViewModel) {
+fun SmartSavingsApp(vm: SmartSavingsViewModel, initialTab: Int = 0) {
     val tabs = listOf(
         Tab("Accueil", Icons.Default.Home),
         Tab("Ajouter", Icons.Default.AddCircle),
@@ -39,7 +39,7 @@ fun SmartSavingsApp(vm: SmartSavingsViewModel) {
         Tab("Insights", Icons.Default.AutoGraph),
         Tab("Réglages", Icons.Default.Settings)
     )
-    var selected by rememberSaveable { mutableIntStateOf(0) }
+    var selected by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, tabs.lastIndex)) }
 
     Scaffold(
         bottomBar = {
