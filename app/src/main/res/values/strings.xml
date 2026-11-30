@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smart Savings</string>
+    <string name="widget_description">Your balance and savings progress</string>
+    <string name="notification_channel">Smart Savings reminders</string>
+    <string name="notification_channel_description">Budget alerts, daily reminders and savings celebrations</string>
+</resources>
