@@ -4,4 +4,113 @@
     <string name="widget_description">Your balance and savings progress</string>
     <string name="notification_channel">Smart Savings reminders</string>
     <string name="notification_channel_description">Budget alerts, daily reminders and savings celebrations</string>
+
+    <!-- Tabs -->
+    <string name="tab_home">Home</string>
+    <string name="tab_add">Add</string>
+    <string name="tab_credits">Credits</string>
+    <string name="tab_wallet">Wallet</string>
+    <string name="tab_insights">Insights</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Dashboard -->
+    <string name="hello">Hello 👋</string>
+    <string name="month_balance">Monthly balance</string>
+    <string name="income_vs_expenses">Income %1$s · Expenses %2$s</string>
+    <string name="avg_per_day">Avg/day</string>
+    <string name="projection">Projection</string>
+    <string name="forecast_30d">30d forecast</string>
+    <string name="streak">Streak</string>
+    <string name="financial_health">Financial health</string>
+    <string name="health_score_desc">Overall score based on savings, debts, budgets and consistency.</string>
+    <string name="smart_plan">Smart plan</string>
+    <string name="safe_to_spend_day">Safe-to-spend/day</string>
+    <string name="net_worth">Net worth</string>
+    <string name="emergency_fund">Emergency fund</string>
+    <string name="persona">Persona</string>
+    <string name="goal_adjust">Goal: adjust budget</string>
+    <string name="goal_plan">Goal: %1$s/mo · ~%2$d months</string>
+    <string name="subscriptions_detected">Detected subscriptions: %1$s</string>
+    <string name="rollover">Rollover: %1$s</string>
+    <string name="smart_tips">Smart tips</string>
+    <string name="alerts_here">Your personalized alerts will appear here.</string>
+    <string name="credits">Credits</string>
+    <string name="see">See</string>
+    <string name="owed_to_me">Owed to me</string>
+    <string name="i_owe">I owe</string>
+    <string name="overdue_count">⚠️ %1$d overdue due date(s)</string>
+    <string name="savings_goal">Savings goal</string>
+    <string name="progress">Progress</string>
+    <string name="percent_reached">%1$d%% reached</string>
+    <string name="budgets_by_category">Budgets by category</string>
+    <string name="no_budgets">No budget set. Add one in Wallet.</string>
+    <string name="recent_expenses">Recent expenses</string>
+    <string name="no_expenses_yet">No expenses yet.</string>
+    <string name="add_expense">Add expense</string>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="settings_subtitle">Customize the app and keep your data safe.</string>
+    <string name="appearance">Appearance</string>
+    <string name="system">System</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="ocean">Ocean</string>
+    <string name="language">Language</string>
+    <string name="currency">Currency</string>
+    <string name="currency_desc">All amounts use this currency.</string>
+    <string name="multi_currency">Multi-currency (conversion)</string>
+    <string name="amount_in">Amount (%1$s)</string>
+    <string name="rate_static">Static offline reference rates.</string>
+    <string name="smart_features">Smart features</string>
+    <string name="daily_reminder">Daily reminder</string>
+    <string name="daily_reminder_desc">A reminder to log your expenses.</string>
+    <string name="budget_alerts">Budget alerts</string>
+    <string name="budget_alerts_desc">Warn when a limit is near.</string>
+    <string name="sms_analysis">SMS analysis</string>
+    <string name="sms_analysis_desc">Detect expenses in bank SMS.</string>
+    <string name="sms_auto">Automatic SMS import</string>
+    <string name="sms_auto_desc">Create an expense when a bank SMS arrives.</string>
+    <string name="voice_input">Voice input</string>
+    <string name="voice_input_desc">Dictate an expense instead of typing.</string>
+    <string name="gamification">Gamification</string>
+    <string name="gamification_desc">Points, streaks and discipline badges.</string>
+    <string name="roundup_savings">Round-up savings</string>
+    <string name="roundup_savings_desc">Round up each expense and save the difference.</string>
+    <string name="security">Security</string>
+    <string name="biometric_lock">Biometric lock</string>
+    <string name="biometric_lock_desc">Require fingerprint on app open.</string>
+    <string name="security_note">Drive tokens are stored in Android encrypted storage (EncryptedSharedPreferences).</string>
+    <string name="backup_exports">Backup &amp; exports</string>
+    <string name="backup_exports_desc">JSON (full), CSV (expenses), PDF (monthly report).</string>
+    <string name="export_json">Export JSON</string>
+    <string name="import_json">Import JSON</string>
+    <string name="export_csv">Export CSV</string>
+    <string name="import_csv">Import CSV</string>
+    <string name="export_pdf">Export PDF</string>
+    <string name="about">About</string>
+    <string name="about_body">Expenses, income, budgets, savings, credits, recurring, SMS, OCR and Drive sync.</string>
+    <string name="about_tip">Tip: Drive sync requires a Google Cloud project with Drive API enabled and the app signing SHA-1.</string>
+
+    <!-- Insights -->
+    <string name="insights_title">Predictions &amp; smart alerts</string>
+    <string name="insights_desc">Local analysis, no server. Based on your income, budgets and spending pace.</string>
+    <string name="ask_finances">Ask your finances (local AI)</string>
+    <string name="ask_question">Ask a question</string>
+    <string name="ask">Ask</string>
+    <string name="scenario_sim">Scenario Simulator</string>
+    <string name="monthly_save_mad">Monthly saving (%1$s)</string>
+    <string name="extra_expense_mad">Extra expense (%1$s)</string>
+    <string name="simulate_save">Simulate saving</string>
+    <string name="simulate_expense">Simulate expense</string>
+    <string name="detected_subscriptions">Detected subscriptions</string>
+    <string name="budget_rollovers">Budget rollovers</string>
+    <string name="gamification_title">Gamification</string>
+    <string name="points_streak">Points: %1$d · Streak: %2$d days</string>
+
+    <!-- Generic -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
 </resources>

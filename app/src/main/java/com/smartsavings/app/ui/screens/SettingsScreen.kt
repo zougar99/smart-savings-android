@@ -43,7 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.res.stringResource
+import com.smartsavings.app.R
 import com.smartsavings.app.ui.SmartSavingsViewModel
 import com.smartsavings.app.ui.components.DriveSyncSection
 import com.smartsavings.app.ui.components.SectionCard
@@ -131,17 +135,22 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     ) {
         Spacer(Modifier.height(12.dp))
         Column {
-            Text("Réglages", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                "Personnalisez l'app et gardez vos données en sécurité.",
+                stringResource(R.string.settings_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
-        SectionCard("Apparence") {
+        SectionCard(stringResource(R.string.appearance)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("system" to "Système", "light" to "Clair", "dark" to "Sombre", "ocean" to "Ocean").forEach { (value, label) ->
+                listOf(
+                    "system" to stringResource(R.string.system),
+                    "light" to stringResource(R.string.light),
+                    "dark" to stringResource(R.string.dark),
+                    "ocean" to stringResource(R.string.ocean)
+                ).forEach { (value, label) ->
                     FilterChip(
                         selected = settings?.appearance == value,
                         onClick = { vm.updateAppearance(value) },
@@ -154,9 +163,31 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        SectionCard("Devise") {
+        SectionCard(stringResource(R.string.language)) {
+            val currentLang = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { "system" }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "" to "System",
+                    "en" to "English",
+                    "fr" to "Français",
+                    "ar-MA" to "العربية"
+                ).forEach { (tag, label) ->
+                    val selected = if (tag.isEmpty()) currentLang.isBlank() || currentLang == "system" else currentLang.startsWith(tag)
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            val locales = if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag)
+                            AppCompatDelegate.setApplicationLocales(locales)
+                        },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+
+        SectionCard(stringResource(R.string.currency)) {
             Text(
-                "Tous les montants utilisent cette devise.",
+                stringResource(R.string.currency_desc),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -180,9 +211,9 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        SectionCard("Multi-devises (conversion)") {
+        SectionCard(stringResource(R.string.multi_currency)) {
             val from = settings?.currency ?: "MAD"
-            OutlinedTextField(value = convAmount, onValueChange = { convAmount = it }, label = { Text("Montant ($from)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = convAmount, onValueChange = { convAmount = it }, label = { Text(stringResource(R.string.amount_in, from)) }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 currencies.filter { it != from }.take(4).forEach { code ->
                     FilterChip(selected = convTo == code, onClick = { convTo = code }, label = { Text(code) })
@@ -191,104 +222,59 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             val amt = convAmount.replace(',', '.').toDoubleOrNull() ?: 0.0
             val converted = com.smartsavings.app.util.CurrencyConverter.convert(amt, from, convTo)
             Text("≈ ${String.format("%.2f", converted)} $convTo", fontWeight = FontWeight.SemiBold)
-            Text("Taux indicatifs statiques (offline).", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.rate_static), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         DriveSyncSection(vm)
 
-        SectionCard("Fonctions intelligentes") {
-            SettingToggle(
-                "Rappel quotidien",
-                "Un rappel pour noter vos dépenses.",
-                settings?.dailyReminderEnabled == true
-            ) { vm.toggleReminders(it) }
+        SectionCard(stringResource(R.string.smart_features)) {
+            SettingToggle(stringResource(R.string.daily_reminder), stringResource(R.string.daily_reminder_desc), settings?.dailyReminderEnabled == true) { vm.toggleReminders(it) }
             Divider()
-            SettingToggle(
-                "Alertes budget",
-                "Prévenir quand un plafond approche.",
-                settings?.budgetAlertsEnabled == true
-            ) { vm.toggleBudgetAlerts(it) }
+            SettingToggle(stringResource(R.string.budget_alerts), stringResource(R.string.budget_alerts_desc), settings?.budgetAlertsEnabled == true) { vm.toggleBudgetAlerts(it) }
             Divider()
-            SettingToggle(
-                "Analyse SMS",
-                "Détecter les dépenses dans les SMS bancaires.",
-                settings?.smsAnalysisEnabled == true
-            ) { vm.toggleSms(it) }
+            SettingToggle(stringResource(R.string.sms_analysis), stringResource(R.string.sms_analysis_desc), settings?.smsAnalysisEnabled == true) { vm.toggleSms(it) }
             Divider()
-            SettingToggle(
-                "Import SMS automatique",
-                "Créer une dépense dès qu'un SMS bancaire arrive.",
-                settings?.smsAutoImport == true
-            ) { enabled ->
+            SettingToggle(stringResource(R.string.sms_auto), stringResource(R.string.sms_auto_desc), settings?.smsAutoImport == true) { enabled ->
                 when {
                     !enabled -> vm.toggleSmsAuto(false)
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
-                        PackageManager.PERMISSION_GRANTED -> vm.toggleSmsAuto(true)
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED -> vm.toggleSmsAuto(true)
                     else -> smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
                 }
             }
             Divider()
-            SettingToggle(
-                "Saisie vocale",
-                "Dicter une dépense au lieu de la taper.",
-                settings?.voiceInputEnabled != false
-            ) { vm.toggleVoice(it) }
+            SettingToggle(stringResource(R.string.voice_input), stringResource(R.string.voice_input_desc), settings?.voiceInputEnabled != false) { vm.toggleVoice(it) }
             Divider()
-            SettingToggle(
-                "Gamification",
-                "Points, séries et badges de discipline.",
-                settings?.gamificationEnabled != false
-            ) { vm.toggleGamification(it) }
+            SettingToggle(stringResource(R.string.gamification), stringResource(R.string.gamification_desc), settings?.gamificationEnabled != false) { vm.toggleGamification(it) }
             Divider()
-            SettingToggle(
-                "Arrondi d'épargne",
-                "Arrondir chaque dépense et épargner la différence.",
-                settings?.roundUpSavings == true
-            ) { vm.toggleRoundUp(it) }
+            SettingToggle(stringResource(R.string.roundup_savings), stringResource(R.string.roundup_savings_desc), settings?.roundUpSavings == true) { vm.toggleRoundUp(it) }
         }
 
-        SectionCard("Sécurité") {
-            SettingToggle(
-                "Verrouillage biométrique",
-                "Demander l'empreinte à l'ouverture de l'app.",
-                settings?.biometricLock == true
-            ) { vm.toggleBiometric(it) }
-            Text(
-                "Les jetons Drive sont stockés dans un coffre chiffré Android (EncryptedSharedPreferences).",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        SectionCard(stringResource(R.string.security)) {
+            SettingToggle(stringResource(R.string.biometric_lock), stringResource(R.string.biometric_lock_desc), settings?.biometricLock == true) { vm.toggleBiometric(it) }
+            Text(stringResource(R.string.security_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        SectionCard("Sauvegarde & exports") {
-            Text(
-                "JSON (complet), CSV (dépenses), PDF (rapport mensuel).",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        SectionCard(stringResource(R.string.backup_exports)) {
+            Text(stringResource(R.string.backup_exports_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { exportLauncher.launch("smart-savings-backup.json") }) { Text("Export JSON") }
-                OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }) { Text("Import JSON") }
+                Button(onClick = { exportLauncher.launch("smart-savings-backup.json") }) { Text(stringResource(R.string.export_json)) }
+                OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }) { Text(stringResource(R.string.import_json)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { csvExportLauncher.launch("smart-savings-expenses.csv") }) { Text("Export CSV") }
-                OutlinedButton(onClick = { csvImportLauncher.launch(arrayOf("text/*", "text/csv", "application/csv")) }) { Text("Import CSV") }
+                OutlinedButton(onClick = { csvExportLauncher.launch("smart-savings-expenses.csv") }) { Text(stringResource(R.string.export_csv)) }
+                OutlinedButton(onClick = { csvImportLauncher.launch(arrayOf("text/*", "text/csv", "application/csv")) }) { Text(stringResource(R.string.import_csv)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pdfExportLauncher.launch("smart-savings-report.pdf") }) { Text("Export PDF") }
+                OutlinedButton(onClick = { pdfExportLauncher.launch("smart-savings-report.pdf") }) { Text(stringResource(R.string.export_pdf)) }
             }
             exportStatus?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
         }
 
-        SectionCard("À propos") {
-            Text("Smart Savings · version 2.0", fontWeight = FontWeight.SemiBold)
-            Text(
-                "Dépenses, revenus, budgets, épargne, crédits, récurrents, SMS, OCR et synchronisation Drive.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        SectionCard(stringResource(R.string.about)) {
+            Text("Smart Savings · v1.0.6", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.about_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -296,11 +282,7 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
                     .padding(12.dp)
             ) {
-                Text(
-                    "Astuce : la synchronisation Drive nécessite un projet Google Cloud avec l'API Drive activée et l'empreinte SHA-1 de signature de l'app.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text(stringResource(R.string.about_tip), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.height(24.dp))

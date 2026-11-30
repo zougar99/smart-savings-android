@@ -32,8 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.smartsavings.app.R
 import com.smartsavings.app.ui.SmartSavingsViewModel
 import com.smartsavings.app.ui.components.HeroCard
 import com.smartsavings.app.ui.components.ProgressRow
@@ -79,7 +81,7 @@ fun DashboardScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Bonjour 👋",
+                        stringResource(R.string.hello),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -102,21 +104,21 @@ fun DashboardScreen(
         }
         item {
             HeroCard(
-                title = "Solde du mois",
+                title = stringResource(R.string.month_balance),
                 value = MoneyFormatter.format(summary.balance, currency),
-                subtitle = "Revenus ${MoneyFormatter.compact(summary.monthIncome, currency)} · Dépenses ${MoneyFormatter.compact(summary.monthExpenses, currency)}"
+                subtitle = stringResource(R.string.income_vs_expenses, MoneyFormatter.compact(summary.monthIncome, currency), MoneyFormatter.compact(summary.monthExpenses, currency))
             )
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                StatPill("Moy./jour", MoneyFormatter.compact(summary.dailyAverage, currency), Modifier.weight(1f))
-                StatPill("Projection", MoneyFormatter.compact(summary.projectedMonthEnd, currency), Modifier.weight(1f))
-                StatPill("Prévision 30j", MoneyFormatter.compact(forecast, currency), Modifier.weight(1f))
-                StatPill("Streak", "${summary.streak} 🔥", Modifier.weight(1f))
+                StatPill(stringResource(R.string.avg_per_day), MoneyFormatter.compact(summary.dailyAverage, currency), Modifier.weight(1f))
+                StatPill(stringResource(R.string.projection), MoneyFormatter.compact(summary.projectedMonthEnd, currency), Modifier.weight(1f))
+                StatPill(stringResource(R.string.forecast_30d), MoneyFormatter.compact(forecast, currency), Modifier.weight(1f))
+                StatPill(stringResource(R.string.streak), "${summary.streak} 🔥", Modifier.weight(1f))
             }
         }
         item {
-            SectionCard("Santé financière") {
+            SectionCard(stringResource(R.string.financial_health)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -140,7 +142,7 @@ fun DashboardScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "Score global de vos finances — basé sur l'épargne, les dettes, les budgets et la régularité.",
+                            stringResource(R.string.health_score_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -149,34 +151,34 @@ fun DashboardScreen(
             }
         }
         item {
-            SectionCard("Plan intelligent") {
+            SectionCard(stringResource(R.string.smart_plan)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MiniBalance("Safe-to-spend/j", MoneyFormatter.compact(safe.daily, currency), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    MiniBalance("Net worth", MoneyFormatter.compact(netWorth.total, currency), Color(0xFF0E9F6E), Modifier.weight(1f))
+                    MiniBalance(stringResource(R.string.safe_to_spend_day), MoneyFormatter.compact(safe.daily, currency), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                    MiniBalance(stringResource(R.string.net_worth), MoneyFormatter.compact(netWorth.total, currency), Color(0xFF0E9F6E), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MiniBalance("Fonds urgence", "${String.format("%.1f", emergency.monthsCovered)} mois", Color(0xFFE8A317), Modifier.weight(1f))
-                    MiniBalance("Persona", persona, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                    MiniBalance(stringResource(R.string.emergency_fund), "${String.format("%.1f", emergency.monthsCovered)}m", Color(0xFFE8A317), Modifier.weight(1f))
+                    MiniBalance(stringResource(R.string.persona), persona, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
-                val goalText = if (goalPlan.monthsToGoal == Int.MAX_VALUE) "Objectif: ajuster budget" else "Objectif: ${MoneyFormatter.compact(goalPlan.monthlyNeeded, currency)}/mois · ~${goalPlan.monthsToGoal} mois"
+                val goalText = if (goalPlan.monthsToGoal == Int.MAX_VALUE) stringResource(R.string.goal_adjust) else stringResource(R.string.goal_plan, MoneyFormatter.compact(goalPlan.monthlyNeeded, currency), goalPlan.monthsToGoal)
                 Text(goalText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (subscriptions.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text("Abonnements détectés: " + subscriptions.joinToString { it.name }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.subscriptions_detected, subscriptions.joinToString { it.name }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (rollovers.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
-                    Text("Rollover: " + rollovers.take(2).joinToString { "${it.category} ${MoneyFormatter.compact(it.unspent, currency)}" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.rollover, rollovers.take(2).joinToString { "${it.category} ${MoneyFormatter.compact(it.unspent, currency)}" }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         item {
-            SectionCard("Conseils intelligents") {
+            SectionCard(stringResource(R.string.smart_tips)) {
                 if (insights.isEmpty()) {
                     Text(
-                        "Vos alertes personnalisées apparaîtront ici.",
+                        stringResource(R.string.alerts_here),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
@@ -186,13 +188,13 @@ fun DashboardScreen(
         }
         item {
             SectionCard(
-                title = "Crédits",
+                title = stringResource(R.string.credits),
                 action = {
                     Row(
                         modifier = Modifier.clickable(onClick = onCreditsClick),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Voir", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.see), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
@@ -204,13 +206,13 @@ fun DashboardScreen(
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MiniBalance(
-                        label = "On me doit",
+                        label = stringResource(R.string.owed_to_me),
                         value = MoneyFormatter.compact(debtSummary.owedToMe, currency),
                         color = Color(0xFF1B9E77),
                         modifier = Modifier.weight(1f)
                     )
                     MiniBalance(
-                        label = "Je dois",
+                        label = stringResource(R.string.i_owe),
                         value = MoneyFormatter.compact(debtSummary.iOwe, currency),
                         color = Color(0xFFD1495B),
                         modifier = Modifier.weight(1f)
@@ -218,7 +220,7 @@ fun DashboardScreen(
                 }
                 if (debtSummary.overdueCount > 0) {
                     Text(
-                        "⚠️ ${debtSummary.overdueCount} échéance(s) en retard",
+                        stringResource(R.string.overdue_count, debtSummary.overdueCount),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -226,24 +228,24 @@ fun DashboardScreen(
             }
         }
         item {
-            SectionCard("Objectif d'épargne") {
+            SectionCard(stringResource(R.string.savings_goal)) {
                 Text(
                     "${MoneyFormatter.format(summary.savingsCurrent, currency)} / ${MoneyFormatter.format(summary.savingsGoal, currency)}",
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium
                 )
-                ProgressRow("Progression", summary.savingsCurrent, summary.savingsGoal, MaterialTheme.colorScheme.primary)
+                ProgressRow(stringResource(R.string.progress), summary.savingsCurrent, summary.savingsGoal, MaterialTheme.colorScheme.primary)
                 Text(
-                    "${(summary.savingsProgress * 100).toInt()} % atteint",
+                    stringResource(R.string.percent_reached, (summary.savingsProgress * 100).toInt()),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
         item {
-            SectionCard("Budgets par catégorie") {
+            SectionCard(stringResource(R.string.budgets_by_category)) {
                 if (summary.budgets.isEmpty()) {
-                    Text("Aucun budget défini. Ajoutez-en dans Portefeuille.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.no_budgets), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     summary.budgets.forEach { b ->
                         val spent = summary.categorySpending[b.category] ?: 0.0
@@ -253,13 +255,13 @@ fun DashboardScreen(
             }
         }
         item {
-            SectionCard("Dépenses récentes") {
+            SectionCard(stringResource(R.string.recent_expenses)) {
                 if (summary.recentExpenses.isEmpty()) {
-                    Text("Aucune dépense pour l'instant.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.no_expenses_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = onAddClick) {
                         Icon(Icons.Default.AddCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Ajouter une dépense")
+                        Text(stringResource(R.string.add_expense))
                     }
                 }
             }

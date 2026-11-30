@@ -9,13 +9,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.fragment.app.FragmentActivity
+import androidx.appcompat.app.AppCompatActivity
 import com.smartsavings.app.ui.SmartSavingsApp
 import com.smartsavings.app.ui.SmartSavingsViewModel
 import com.smartsavings.app.ui.components.LockGate
 import com.smartsavings.app.ui.theme.SmartSavingsTheme
 
-class MainActivity : FragmentActivity() {
+class MainActivity : AppCompatActivity() {
     private val vm: SmartSavingsViewModel by viewModels {
         val container = (application as SmartSavingsApplication).container
         SmartSavingsViewModel.factory(container.repository, container)

@@ -20,6 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.smartsavings.app.R
 import com.smartsavings.app.ui.screens.AddExpenseScreen
 import com.smartsavings.app.ui.screens.DashboardScreen
 import com.smartsavings.app.ui.screens.DebtsScreen
@@ -32,12 +34,12 @@ private data class Tab(val label: String, val icon: ImageVector)
 @Composable
 fun SmartSavingsApp(vm: SmartSavingsViewModel, initialTab: Int = 0) {
     val tabs = listOf(
-        Tab("Accueil", Icons.Default.Home),
-        Tab("Ajouter", Icons.Default.AddCircle),
-        Tab("Crédits", Icons.Default.Handshake),
-        Tab("Portefeuille", Icons.Default.AccountBalanceWallet),
-        Tab("Insights", Icons.Default.AutoGraph),
-        Tab("Réglages", Icons.Default.Settings)
+        Tab(stringResource(R.string.tab_home), Icons.Default.Home),
+        Tab(stringResource(R.string.tab_add), Icons.Default.AddCircle),
+        Tab(stringResource(R.string.tab_credits), Icons.Default.Handshake),
+        Tab(stringResource(R.string.tab_wallet), Icons.Default.AccountBalanceWallet),
+        Tab(stringResource(R.string.tab_insights), Icons.Default.AutoGraph),
+        Tab(stringResource(R.string.tab_settings), Icons.Default.Settings)
     )
     var selected by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, tabs.lastIndex)) }
 
