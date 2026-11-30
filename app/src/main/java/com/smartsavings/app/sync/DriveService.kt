@@ -125,7 +125,7 @@ class DriveService {
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val text = stream?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
         connection.disconnect()
-        if (code !in 200..299) throw DriveException(friendlyError(code, text))
+        if (code !in 200..299) throw DriveException("${friendlyError(code, text)} [$method ${url.substringBefore("?")}]")
         return text
     }
 

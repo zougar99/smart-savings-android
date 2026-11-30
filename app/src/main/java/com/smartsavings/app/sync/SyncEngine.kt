@@ -27,7 +27,14 @@ class SyncEngine(
             return push(token, state.revision + 1, null, "Première sauvegarde créée dans Google Drive.")
         }
 
-        val remoteRaw = drive.download(token, remoteFile.id)
+        val remoteRaw = try {
+            drive.download(token, remoteFile.id)
+        } catch (e: DriveException) {
+            if (e.message?.contains("404") == true) {
+                return push(token, state.revision + 1, null, "Fichier Drive introuvable, nouvelle sauvegarde créée.")
+            }
+            throw e
+        }
         val remotePlain = unwrap(remoteRaw)
         val remoteMeta = repository.metaFromJson(remotePlain)
 
@@ -106,7 +113,13 @@ class SyncEngine(
         val saved = if (fileId == null) {
             drive.createJsonFile(token, name, payload)
         } else {
-            drive.updateJsonFile(token, fileId, payload)
+            try {
+                drive.updateJsonFile(token, fileId, payload)
+            } catch (e: DriveException) {
+                if (e.message?.contains("404") == true) {
+                    drive.createJsonFile(token, name, payload)
+                } else throw e
+            }
         }
 
         repository.updateSyncState {
