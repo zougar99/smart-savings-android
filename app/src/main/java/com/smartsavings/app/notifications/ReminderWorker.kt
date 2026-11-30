@@ -8,9 +8,10 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.smartsavings.app.SmartSavingsApplication
 import com.smartsavings.app.util.DateUtils
+import com.smartsavings.app.util.DebtMath
+import com.smartsavings.app.util.MoneyFormatter
 import kotlinx.coroutines.flow.first
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 class ReminderWorker(
@@ -19,16 +20,45 @@ class ReminderWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val repo = (applicationContext as SmartSavingsApplication).container.repository
-        val settings = repo.observeSettings().first()
-        if (settings?.dailyReminderEnabled == true) {
-            NotificationHelper.show(
-                applicationContext,
-                1001,
-                "Smart Savings",
-                "Pensez à noter vos dépenses du jour 📝"
-            )
+        val settings = repo.observeSettings().first() ?: return Result.success()
+        val currency = settings.currency
+
+        if (settings.dailyReminderEnabled) {
+            val dashboard = runCatching { repo.observeDashboard().first() }.getOrNull()
+            val debts = runCatching { repo.observeDebts().first() }.getOrDefault(emptyList())
+            val debtSummary = DebtMath.summarize(debts)
+            val spent = dashboard?.monthExpenses ?: 0.0
+            val income = dashboard?.monthIncome ?: 0.0
+            val remaining = (income - spent).coerceAtLeast(0.0)
+            val msg = buildString {
+                append("Dépenses aujourd'hui ce mois: ${MoneyFormatter.format(spent, currency)}")
+                if (income > 0) append(" · Reste: ${MoneyFormatter.format(remaining, currency)}")
+                if (debtSummary.overdueCount > 0) append(" · ⚠️ ${debtSummary.overdueCount} dette(s) en retard")
+            }
+            NotificationHelper.show(applicationContext, 1001, "Smart Savings - rappel", msg)
         }
-        schedule(applicationContext, settings?.reminderHour ?: 20, settings?.reminderMinute ?: 0)
+
+        if (settings.budgetAlertsEnabled) {
+            val dashboard = runCatching { repo.observeDashboard().first() }.getOrNull()
+            dashboard?.budgets?.forEachIndexed { idx, b ->
+                val spent = dashboard.categorySpending[b.category] ?: 0.0
+                if (b.monthlyLimit > 0 && spent >= b.monthlyLimit) {
+                    NotificationHelper.show(
+                        applicationContext, 2000 + idx,
+                        "Budget dépassé: ${b.category}",
+                        "${MoneyFormatter.format(spent, currency)} / ${MoneyFormatter.format(b.monthlyLimit, currency)}"
+                    )
+                } else if (b.monthlyLimit > 0 && spent >= b.monthlyLimit * 0.8) {
+                    NotificationHelper.show(
+                        applicationContext, 2100 + idx,
+                        "Budget presque atteint: ${b.category}",
+                        "${MoneyFormatter.format(spent, currency)} / ${MoneyFormatter.format(b.monthlyLimit, currency)}"
+                    )
+                }
+            }
+        }
+
+        schedule(applicationContext, settings.reminderHour, settings.reminderMinute)
         return Result.success()
     }
 

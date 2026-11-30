@@ -168,6 +168,17 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                 }
             }
         }
+        item {
+            SectionCard("Algorithmes & notifications") {
+                Text("• Health Score (0-100): épargne, dettes, budget, objectif, régularité.", style = MaterialTheme.typography.bodySmall)
+                Text("• Anomalies: MAD (Median Absolute Deviation) sur les dépenses.", style = MaterialTheme.typography.bodySmall)
+                Text("• Safe-to-spend: (revenu - dépenses - budgets restants) / jours restants.", style = MaterialTheme.typography.bodySmall)
+                Text("• Forecast 30j: moyenne quotidienne × 30.", style = MaterialTheme.typography.bodySmall)
+                Text("• Dettes: Avalanche = taux haut d'abord, Snowball = petit montant d'abord.", style = MaterialTheme.typography.bodySmall)
+                Text("• Notifications: rappel quotidien smart, alertes budget 80%/100%, dettes en retard.", style = MaterialTheme.typography.bodySmall)
+                Text("• 50/30/20: suggestion budget adaptatif besoins/envies/épargne.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         item { Spacer(Modifier.height(20.dp)) }
     }
 }

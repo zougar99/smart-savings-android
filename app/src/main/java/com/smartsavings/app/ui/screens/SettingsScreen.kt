@@ -267,6 +267,13 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             SettingToggle(stringResource(R.string.gamification), stringResource(R.string.gamification_desc), settings?.gamificationEnabled != false) { vm.toggleGamification(it) }
             Divider()
             SettingToggle(stringResource(R.string.roundup_savings), stringResource(R.string.roundup_savings_desc), settings?.roundUpSavings == true) { vm.toggleRoundUp(it) }
+            Divider()
+            OutlinedButton(onClick = {
+                com.smartsavings.app.notifications.NotificationHelper.show(
+                    context, 9999, "Smart Savings", "Notification test ✅ - tes alertes marchent."
+                )
+                exportStatus = "Notification envoyée."
+            }) { Text("Tester notification") }
         }
 
         SectionCard(stringResource(R.string.security)) {
@@ -305,7 +312,7 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         }
 
         SectionCard(stringResource(R.string.about)) {
-            Text("Smart Savings · v1.1.0", fontWeight = FontWeight.SemiBold)
+            Text("Smart Savings · v1.1.1", fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.about_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Box(
                 modifier = Modifier

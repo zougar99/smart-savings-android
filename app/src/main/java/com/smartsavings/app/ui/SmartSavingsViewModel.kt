@@ -27,6 +27,7 @@ import com.smartsavings.app.util.SmsParser
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -173,7 +174,16 @@ class SmartSavingsViewModel(
     }
 
     fun updateAppearance(value: String) = viewModelScope.launch { repo.updateSettings { it.copy(appearance = value) } }
-    fun toggleReminders(enabled: Boolean) = viewModelScope.launch { repo.updateSettings { it.copy(dailyReminderEnabled = enabled) } }
+    fun toggleReminders(enabled: Boolean) = viewModelScope.launch {
+        repo.updateSettings { it.copy(dailyReminderEnabled = enabled) }
+        val ctx = container?.context ?: return@launch
+        if (enabled) {
+            val s = repo.observeSettings().first()
+            com.smartsavings.app.notifications.ReminderWorker.schedule(ctx, s?.reminderHour ?: 20, s?.reminderMinute ?: 0)
+        } else {
+            com.smartsavings.app.notifications.ReminderWorker.cancel(ctx)
+        }
+    }
     fun toggleBudgetAlerts(enabled: Boolean) = viewModelScope.launch { repo.updateSettings { it.copy(budgetAlertsEnabled = enabled) } }
     fun toggleSms(enabled: Boolean) = viewModelScope.launch { repo.updateSettings { it.copy(smsAnalysisEnabled = enabled) } }
     fun toggleSmsAuto(enabled: Boolean) = viewModelScope.launch {
