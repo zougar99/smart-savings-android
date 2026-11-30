@@ -13,6 +13,8 @@ import com.smartsavings.app.data.SmartSavingsRepository
 import com.smartsavings.app.sync.DriveFile
 import com.smartsavings.app.sync.SecureStore
 import com.smartsavings.app.sync.SyncOutcome
+import com.smartsavings.app.sync.SheetsService
+import com.smartsavings.app.sync.SheetsSync
 import com.smartsavings.app.sync.SyncWorker
 import com.smartsavings.app.util.DebtMath
 import com.smartsavings.app.util.ExpenseCategorizer
@@ -180,6 +182,27 @@ class SmartSavingsViewModel(
 
     suspend fun syncNow(token: String): Result<SyncOutcome> = runCatching {
         requireNotNull(container) { "Synchronisation indisponible" }.syncEngine.sync(token)
+    }
+
+    private val sheetsService = SheetsService()
+
+    suspend fun syncToSheets(
+        token: String,
+        spreadsheetId: String = SheetsSync.DEFAULT_SPREADSHEET_ID,
+        range: String = SheetsSync.DEFAULT_SHEET_NAME + "!A1"
+    ): Result<Unit> = runCatching {
+        val header = listOf("Date", "Category", "Note", "Amount", "Source")
+        val rows = expenses.value.map { e ->
+            listOf(
+                java.time.Instant.ofEpochMilli(e.date).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),
+                e.category,
+                e.note,
+                String.format(java.util.Locale.US, "%.2f", e.amount),
+                e.source
+            )
+        }
+        sheetsService.appendRows(token, spreadsheetId, range, listOf(header) + rows)
+        Unit
     }
 
     suspend fun driveHistory(token: String): Result<List<DriveFile>> = runCatching {

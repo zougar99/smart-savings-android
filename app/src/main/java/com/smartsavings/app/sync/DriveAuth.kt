@@ -23,7 +23,7 @@ object DriveAuth {
     const val HISTORY_PREFIX = "smart-savings-history-"
     const val CONFLICT_PREFIX = "smart-savings-conflict-"
 
-    private val scopes = listOf(Scope(DRIVE_APPDATA_SCOPE))
+    private val scopes = listOf(Scope(DRIVE_APPDATA_SCOPE), Scope(SheetsSync.SHEETS_SCOPE))
 
     /** Starts (or silently continues) the Drive authorization flow. */
     fun authorize(context: Context): Task<AuthorizationResult> =
