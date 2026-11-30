@@ -40,8 +40,8 @@ class SmartSavingsViewModel(
     val settings = repo.observeSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val syncState = repo.observeSyncState().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val dashboard = repo.observeDashboard().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.smartsavings.app.data.DashboardSummary())
-    val insights = combine(dashboard, debts) { summary, debtList ->
-        InsightEngine.generate(summary, DebtMath.summarize(debtList), debtList)
+    val insights = combine(dashboard, debts, expenses) { summary, debtList, expenseList ->
+        InsightEngine.generate(summary, DebtMath.summarize(debtList), debtList, expenseList)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val forecast = combine(repo.observeExpenses(), repo.observeRecurring()) { expenses, recurring ->
         CashflowForecast.totalForecastExpense(now = System.currentTimeMillis(), expenses = expenses, recurring = recurring)

@@ -2,6 +2,7 @@ package com.smartsavings.app.util
 
 import com.smartsavings.app.data.DashboardSummary
 import com.smartsavings.app.data.DebtEntity
+import com.smartsavings.app.data.ExpenseEntity
 import com.smartsavings.app.util.HealthScore
 
 data class Insight(val title: String, val message: String, val icon: String, val tone: String = "info")
@@ -11,7 +12,8 @@ object InsightEngine {
     fun generate(
         summary: DashboardSummary,
         debtSummary: DebtMath.DebtSummary? = null,
-        debts: List<DebtEntity> = emptyList()
+        debts: List<DebtEntity> = emptyList(),
+        expenses: List<ExpenseEntity> = emptyList()
     ): List<Insight> {
         val out = mutableListOf<Insight>()
         val income = summary.monthIncome
@@ -59,6 +61,22 @@ object InsightEngine {
                 "Au rythme actuel, vous finirez autour de ${MoneyFormatter.format(projection)} de dépenses.",
                 "📈", "warn"
             )
+        }
+
+        if (expenses.isNotEmpty()) {
+            val start = DateUtils.startOfMonth()
+            val end = DateUtils.startOfNextMonth()
+            val monthly = expenses.filter { it.date in start until end }
+            val outliers = monthly.filter { AnomalyDetector.isAnomaly(it.amount, monthly.map { m -> m.amount }) }
+            val worst = outliers.maxByOrNull { it.amount }
+            if (worst != null) {
+                out += Insight(
+                    "Dépense inhabituelle",
+                    "Anomalie détectée : ${MoneyFormatter.format(worst.amount)} (${worst.category})",
+                    "🚨",
+                    "warn"
+                )
+            }
         }
 
         val top = summary.categorySpending.maxByOrNull { it.value }
