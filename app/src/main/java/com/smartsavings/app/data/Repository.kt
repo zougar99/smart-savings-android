@@ -3,8 +3,10 @@ package com.smartsavings.app.data
 import android.content.Context
 import com.smartsavings.app.notifications.NotificationHelper
 import com.smartsavings.app.util.DateUtils
+import com.smartsavings.app.util.DebtMath
 import com.smartsavings.app.util.ExpenseCategorizer
 import com.smartsavings.app.util.Gamification
+import com.smartsavings.app.util.HealthScore
 import com.smartsavings.app.util.MoneyFormatter
 import com.smartsavings.app.util.SalaryCalculator
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +28,7 @@ data class DashboardSummary(
     val budgets: List<CategoryBudgetEntity> = emptyList(),
     val dailyAverage: Double = 0.0,
     val projectedMonthEnd: Double = 0.0,
+    val healthScore: Int = 0,
     val streak: Int = 0,
     val totalPoints: Int = 0,
     val recentExpenses: List<ExpenseEntity> = emptyList(),
@@ -56,8 +59,9 @@ class SmartSavingsRepository(
         dao.observeExpenses(),
         dao.observeIncomeSources(),
         dao.observeBudgets(),
-        dao.observeSettings()
-    ) { expenses, income, budgets, settings ->
+        dao.observeSettings(),
+        dao.observeDebts()
+    ) { expenses, income, budgets, settings, debts ->
 
         val safeSettings = settings ?: AppSettingsEntity()
         val now = System.currentTimeMillis()
@@ -72,8 +76,23 @@ class SmartSavingsRepository(
         val goal = safeSettings.savingsGoal
         val progress = if (goal > 0) (safeSettings.savingsCurrent / goal).toFloat().coerceIn(0f, 1f) else 0f
 
+        val debtSummary = DebtMath.summarize(debts)
+        val health = HealthScore.compute(
+            income = monthlyIncome,
+            spent = spent,
+            savingsCurrent = safeSettings.savingsCurrent,
+            savingsGoal = goal,
+            netPosition = debtSummary.net,
+            owedToMe = debtSummary.owedToMe,
+            iOwe = debtSummary.iOwe,
+            budgets = budgets,
+            categorySpending = monthlyExpenses.groupBy { it.category }.mapValues { (_, items) -> items.sumOf { it.amount } },
+            streak = safeSettings.streak
+        )
+
         DashboardSummary(
             monthIncome = monthlyIncome,
+            healthScore = health,
             monthExpenses = spent,
             balance = monthlyIncome - spent,
             savingsCurrent = safeSettings.savingsCurrent,

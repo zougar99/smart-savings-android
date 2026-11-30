@@ -41,6 +41,7 @@ import com.smartsavings.app.ui.components.SectionCard
 import com.smartsavings.app.ui.components.StatPill
 import com.smartsavings.app.ui.components.categoryColor
 import com.smartsavings.app.ui.components.categoryIcon
+import com.smartsavings.app.util.HealthScore
 import com.smartsavings.app.util.Insight
 import com.smartsavings.app.util.MoneyFormatter
 import java.time.LocalDate
@@ -103,6 +104,39 @@ fun DashboardScreen(
                 StatPill("Moy./jour", MoneyFormatter.compact(summary.dailyAverage, currency), Modifier.weight(1f))
                 StatPill("Projection", MoneyFormatter.compact(summary.projectedMonthEnd, currency), Modifier.weight(1f))
                 StatPill("Streak", "${summary.streak} 🔥", Modifier.weight(1f))
+            }
+        }
+        item {
+            SectionCard("Santé financière") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "${summary.healthScore}",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            HealthScore.label(summary.healthScore),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Score global de vos finances — basé sur l'épargne, les dettes, les budgets et la régularité.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
         item {

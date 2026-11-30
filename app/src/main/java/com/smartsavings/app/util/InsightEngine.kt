@@ -2,6 +2,7 @@ package com.smartsavings.app.util
 
 import com.smartsavings.app.data.DashboardSummary
 import com.smartsavings.app.data.DebtEntity
+import com.smartsavings.app.util.HealthScore
 
 data class Insight(val title: String, val message: String, val icon: String, val tone: String = "info")
 
@@ -16,6 +17,15 @@ object InsightEngine {
         val income = summary.monthIncome
         val spent = summary.monthExpenses
         val projection = summary.projectedMonthEnd
+
+        summary.healthScore.let { score ->
+            out += Insight(
+                "Score de santé",
+                "Score global : ${score}/100 — ${HealthScore.label(score)}.",
+                "💯",
+                HealthScore.tone(score)
+            )
+        }
 
         if (income <= 0.0) {
             out += Insight(
