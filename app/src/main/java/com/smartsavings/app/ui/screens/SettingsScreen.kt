@@ -277,12 +277,12 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         }
 
         SectionCard(stringResource(R.string.security)) {
-            SettingToggle(stringResource(R.string.biometric_lock), stringResource(R.string.biometric_lock_desc), settings?.biometricLock == true) { vm.toggleBiometric(it) }
+            SettingToggle("Face ID / Empreinte", "Utiliser la biométrie du téléphone (Face ID/empreinte) pour déverrouiller.", settings?.biometricLock == true) { vm.toggleBiometric(it) }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("PIN lock", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                    Text(if (pinEnabled) "PIN actif" else "Ajouter un PIN comme fallback/sécurité", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Code PIN (app)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(if (pinEnabled) "PIN actif - indépendant du téléphone" else "Créer un code PIN dans l'app (sans utiliser le code du téléphone)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { pinInput = ""; showPinDialog = true }) { Text(if (pinEnabled) "Changer" else "Définir") }
@@ -312,7 +312,7 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         }
 
         SectionCard(stringResource(R.string.about)) {
-            Text("Smart Savings · v1.1.1", fontWeight = FontWeight.SemiBold)
+            Text("Smart Savings · v1.1.2", fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.about_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Box(
                 modifier = Modifier
