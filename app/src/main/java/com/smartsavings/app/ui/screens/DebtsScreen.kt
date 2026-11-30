@@ -75,6 +75,53 @@ private enum class DebtFilter(val label: String) {
 private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRENCH)
 private val inputDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRENCH)
 
+@Composable
+private fun SplitBillDialog(
+    currency: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Double, List<String>, String, String) -> Unit
+) {
+    var total by remember { mutableStateOf("") }
+    var people by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("Split bill") }
+    var type by remember { mutableStateOf(DebtMath.TYPE_OWED_TO_ME) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Split bill") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = type == DebtMath.TYPE_OWED_TO_ME, onClick = { type = DebtMath.TYPE_OWED_TO_ME }, label = { Text("On me doit") })
+                    FilterChip(selected = type == DebtMath.TYPE_I_OWE, onClick = { type = DebtMath.TYPE_I_OWE }, label = { Text("Je dois") })
+                }
+                OutlinedTextField(value = total, onValueChange = { total = it }, label = { Text("Total ($currency)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = people, onValueChange = { people = it }, label = { Text("Personnes (séparées par virgule)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                val parsedTotal = total.replace(',', '.').toDoubleOrNull() ?: 0.0
+                val names = people.split(',').map { it.trim() }.filter { it.isNotBlank() }
+                if (parsedTotal > 0 && names.isNotEmpty()) {
+                    Text("Part: ${MoneyFormatter.format(parsedTotal / names.size, currency)} / personne", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val parsedTotal = total.replace(',', '.').toDoubleOrNull()
+                val names = people.split(',').map { it.trim() }.filter { it.isNotBlank() }
+                when {
+                    parsedTotal == null || parsedTotal <= 0.0 -> error = "Montant invalide."
+                    names.isEmpty() -> error = "Ajoutez au moins une personne."
+                    else -> onConfirm(parsedTotal, names, type, note.ifBlank { "Split bill" })
+                }
+            }) { Text("Créer") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+    )
+}
+
 private fun formatDueDate(debt: DebtEntity): String? = debt.dueDate?.let {
     Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFormat)
 }
@@ -101,6 +148,7 @@ fun DebtsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     var editing by remember { mutableStateOf<DebtEntity?>(null) }
     var paymentFor by remember { mutableStateOf<DebtEntity?>(null) }
     var deleteFor by remember { mutableStateOf<DebtEntity?>(null) }
+    var showSplit by remember { mutableStateOf(false) }
 
     val visible = when (filter) {
         DebtFilter.ALL -> debts
@@ -152,6 +200,7 @@ fun DebtsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                     )
                 }
                 Spacer(Modifier.weight(1f))
+                OutlinedButton(onClick = { showSplit = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)) { Text("Split") }
                 Button(
                     onClick = { editing = null; showEditor = true },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)
@@ -234,6 +283,17 @@ fun DebtsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             },
             dismissButton = {
                 TextButton(onClick = { deleteFor = null }) { Text("Annuler") }
+            }
+        )
+    }
+
+    if (showSplit) {
+        SplitBillDialog(
+            currency = currency,
+            onDismiss = { showSplit = false },
+            onConfirm = { total, names, type, note ->
+                vm.splitBill(total, names, type, note)
+                showSplit = false
             }
         )
     }

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -32,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,6 +50,7 @@ import androidx.core.os.LocaleListCompat
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.stringResource
 import com.smartsavings.app.R
+import com.smartsavings.app.sync.SecureStore
 import com.smartsavings.app.ui.SmartSavingsViewModel
 import com.smartsavings.app.ui.components.DriveSyncSection
 import com.smartsavings.app.ui.components.SectionCard
@@ -65,6 +68,9 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var convAmount by remember { mutableStateOf("100") }
     var convTo by remember { mutableStateOf("EUR") }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
+    val pinEnabled = remember(exportStatus) { SecureStore.pinEnabled(context) }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -122,6 +128,20 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                 }
             }.onSuccess { exportStatus = "PDF exporté." }
                 .onFailure { exportStatus = "PDF échoué : ${it.message}" }
+        }
+    }
+
+    val encryptedExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            vm.exportJson { json ->
+                runCatching {
+                    val pass = SecureStore.passphrase(context)
+                    require(!pass.isNullOrBlank()) { "Définissez une passphrase de backup d'abord." }
+                    val encrypted = com.smartsavings.app.sync.CryptoUtils.encrypt(json, pass)
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(encrypted.toByteArray()) }
+                }.onSuccess { exportStatus = "Export chiffré terminé." }
+                    .onFailure { exportStatus = "Export chiffré échoué : ${it.message}" }
+            }
         }
     }
 
@@ -251,6 +271,17 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
 
         SectionCard(stringResource(R.string.security)) {
             SettingToggle(stringResource(R.string.biometric_lock), stringResource(R.string.biometric_lock_desc), settings?.biometricLock == true) { vm.toggleBiometric(it) }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("PIN lock", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(if (pinEnabled) "PIN actif" else "Ajouter un PIN comme fallback/sécurité", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { pinInput = ""; showPinDialog = true }) { Text(if (pinEnabled) "Changer" else "Définir") }
+                    if (pinEnabled) TextButton(onClick = { SecureStore.clearPin(context); exportStatus = "PIN désactivé" }) { Text("Off") }
+                }
+            }
             Text(stringResource(R.string.security_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
@@ -266,6 +297,7 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { pdfExportLauncher.launch("smart-savings-report.pdf") }) { Text(stringResource(R.string.export_pdf)) }
+                OutlinedButton(onClick = { encryptedExportLauncher.launch("smart-savings-backup-encrypted.json") }) { Text("Export chiffré") }
             }
             exportStatus?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -273,7 +305,7 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         }
 
         SectionCard(stringResource(R.string.about)) {
-            Text("Smart Savings · v1.0.6", fontWeight = FontWeight.SemiBold)
+            Text("Smart Savings · v1.1.0", fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.about_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Box(
                 modifier = Modifier
@@ -286,6 +318,29 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (showPinDialog) {
+        AlertDialog(
+            onDismissRequest = { showPinDialog = false },
+            title = { Text("PIN") },
+            text = {
+                OutlinedTextField(
+                    value = pinInput,
+                    onValueChange = { pinInput = it.filter(Char::isDigit).take(8) },
+                    label = { Text("4-8 chiffres") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (pinInput.length < 4) exportStatus = "PIN trop court"
+                    else { SecureStore.setPin(context, pinInput); exportStatus = "PIN enregistré" }
+                    showPinDialog = false
+                }) { Text("Enregistrer") }
+            },
+            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text("Annuler") } }
+        )
     }
 }
 

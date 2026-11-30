@@ -1,5 +1,6 @@
 package com.smartsavings.app.ui.screens
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.smartsavings.app.R
 import com.smartsavings.app.ui.SmartSavingsViewModel
 import com.smartsavings.app.ui.components.SectionCard
+import com.smartsavings.app.util.DebtMath
 import com.smartsavings.app.util.Gamification
 import com.smartsavings.app.util.MoneyFormatter
 
@@ -42,6 +44,9 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     val persona by vm.spendingPersona.collectAsState()
     val subs by vm.subscriptions.collectAsState()
     val rollovers by vm.rollovers.collectAsState()
+    val debts by vm.debts.collectAsState()
+    val budgets by vm.budgets.collectAsState()
+    val expenses by vm.expenses.collectAsState()
     val currency = settings?.currency ?: "MAD"
 
     var question by remember { mutableStateOf("") }
@@ -50,7 +55,7 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     var extraExpense by remember { mutableStateOf("") }
     var scenarioResult by remember { mutableStateOf("") }
 
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Spacer(Modifier.height(8.dp)) }
         item {
             SectionCard(stringResource(R.string.smart_plan)) {
@@ -117,6 +122,39 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                     }) { Text(stringResource(R.string.simulate_expense)) }
                 }
                 if (scenarioResult.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text(scenarioResult) }
+            }
+        }
+        item {
+            val activeDebts = debts.filter { !it.settled }
+            if (activeDebts.isNotEmpty()) {
+                SectionCard("Debt payoff planner") {
+                    val avalanche = DebtMath.avalancheOrder(activeDebts).take(3)
+                    val snowball = DebtMath.snowballOrder(activeDebts).take(3)
+                    Text("Avalanche (moins d'intérêts): " + avalanche.joinToString { it.person.ifBlank { "?" } }, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Snowball (victoires rapides): " + snowball.joinToString { it.person.ifBlank { "?" } }, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            if (budgets.isNotEmpty()) {
+                val monthNow = java.time.LocalDate.now().monthValue
+                val monthExpenses = expenses.filter { java.time.Instant.ofEpochMilli(it.date).atZone(java.time.ZoneId.systemDefault()).monthValue == monthNow }
+                val suggestions = budgets.mapNotNull { b ->
+                    val spent = monthExpenses.filter { it.category.equals(b.category, true) }.sumOf { it.amount }
+                    val limit = b.monthlyLimit
+                    when {
+                        limit > 0 && spent > limit * 1.1 -> b.category to "Augmenter ou réduire dépenses (>${(spent/limit*100).toInt()}%)"
+                        limit > 0 && spent < limit * 0.5 -> b.category to "Possible réduire budget (utilisé ${(spent/limit*100).toInt()}%)"
+                        else -> null
+                    }
+                }.take(4)
+                if (suggestions.isNotEmpty()) {
+                    SectionCard("Budget auto-adjust (suggestions)") {
+                        suggestions.forEach { (cat, msg) -> Text("• $cat: $msg", style = MaterialTheme.typography.bodySmall) }
+                        Text("Suggestions non destructives - à confirmer manuellement.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
         item {

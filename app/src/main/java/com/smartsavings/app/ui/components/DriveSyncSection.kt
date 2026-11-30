@@ -225,6 +225,27 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
                 Text("Historique")
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = {
+                scope.launch {
+                    busy = true
+                    val token = runCatching { DriveAuth.token(context) }.getOrNull()
+                    if (token == null) status = "Autorisez Google Drive d'abord."
+                    else vm.testDriveConnection(token).fold(onSuccess = { status = it }, onFailure = { status = it.message })
+                    busy = false
+                }
+            }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Test") }
+            OutlinedButton(onClick = { SecureStore.clearToken(context); connected = false; connect() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Re-auth") }
+            OutlinedButton(onClick = {
+                scope.launch {
+                    busy = true
+                    val token = runCatching { DriveAuth.token(context) }.getOrNull()
+                    if (token == null) status = "Autorisez Google Drive d'abord."
+                    else vm.recreateDriveBackup(token).fold(onSuccess = { status = it.message; connected = true }, onFailure = { status = it.message })
+                    busy = false
+                }
+            }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Recréer") }
+        }
 
         Text(
             "Sauvegarde automatique",

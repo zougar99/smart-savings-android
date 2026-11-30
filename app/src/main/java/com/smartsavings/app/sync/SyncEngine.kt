@@ -81,6 +81,18 @@ class SyncEngine(
     suspend fun listHistory(token: String): List<DriveFile> =
         drive.listFiles(token, "name contains '${DriveAuth.HISTORY_PREFIX}' and trashed = false", 20)
 
+    suspend fun testConnection(token: String): String {
+        drive.listFiles(token, "trashed = false", 1)
+        return "Connexion Google Drive OK."
+    }
+
+    suspend fun recreateBackup(token: String): SyncOutcome {
+        val existing = drive.findFile(token, DriveAuth.BACKUP_FILE_NAME)
+        if (existing != null) runCatching { drive.deleteFile(token, existing.id) }
+        repository.updateSyncState { it.copy(remoteFileId = null, dirty = true) }
+        return push(token, repository.syncState().revision + 1, null, "Sauvegarde recréée sur Google Drive.")
+    }
+
     suspend fun restore(token: String, file: DriveFile): SyncOutcome {
         val plain = unwrap(drive.download(token, file.id))
         val meta = repository.metaFromJson(plain)

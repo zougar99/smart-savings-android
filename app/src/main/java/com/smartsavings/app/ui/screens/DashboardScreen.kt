@@ -1,5 +1,7 @@
 package com.smartsavings.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,10 +26,14 @@ import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,9 +77,16 @@ fun DashboardScreen(
     val rollovers by vm.rollovers.collectAsState()
     val currency = settings?.currency ?: "MAD"
     val monthLabel = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH))
+    var search by remember { mutableStateOf("") }
+    val filteredRecent = remember(summary.recentExpenses, search) {
+        if (search.isBlank()) summary.recentExpenses
+        else summary.recentExpenses.filter { e ->
+            e.note.contains(search, true) || e.category.contains(search, true) || e.amount.toString().contains(search)
+        }
+    }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp).animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item { Spacer(Modifier.height(8.dp)) }
@@ -256,7 +269,9 @@ fun DashboardScreen(
         }
         item {
             SectionCard(stringResource(R.string.recent_expenses)) {
-                if (summary.recentExpenses.isEmpty()) {
+                OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Rechercher (note, catégorie, montant)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                if (filteredRecent.isEmpty()) {
                     Text(stringResource(R.string.no_expenses_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = onAddClick) {
                         Icon(Icons.Default.AddCircle, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -266,9 +281,10 @@ fun DashboardScreen(
                 }
             }
         }
-        items(summary.recentExpenses) { e ->
+        items(filteredRecent, key = { it.id }) { e ->
             Row(
                 modifier = Modifier
+                    .animateItem()
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surface)

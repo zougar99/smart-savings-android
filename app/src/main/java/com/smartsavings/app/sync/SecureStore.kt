@@ -11,6 +11,8 @@ object SecureStore {
     private const val KEY_TOKEN = "drive_access_token"
     private const val KEY_ACCOUNT = "drive_account_hint"
     private const val KEY_PASSPHRASE = "backup_passphrase"
+    private const val KEY_PIN_HASH = "app_pin_hash"
+    private const val KEY_PIN_ENABLED = "app_pin_enabled"
 
     @Volatile
     private var prefs: SharedPreferences? = null
@@ -41,4 +43,18 @@ object SecureStore {
     fun savePassphrase(context: Context, passphrase: String) = get(context).edit().putString(KEY_PASSPHRASE, passphrase).apply()
     fun passphrase(context: Context): String? = get(context).getString(KEY_PASSPHRASE, null)
     fun clearPassphrase(context: Context) = get(context).edit().remove(KEY_PASSPHRASE).apply()
+
+    fun setPin(context: Context, pin: String) {
+        get(context).edit().putString(KEY_PIN_HASH, hash(pin)).putBoolean(KEY_PIN_ENABLED, true).apply()
+    }
+    fun clearPin(context: Context) {
+        get(context).edit().remove(KEY_PIN_HASH).putBoolean(KEY_PIN_ENABLED, false).apply()
+    }
+    fun pinEnabled(context: Context): Boolean = get(context).getBoolean(KEY_PIN_ENABLED, false) && !get(context).getString(KEY_PIN_HASH, null).isNullOrBlank()
+    fun verifyPin(context: Context, pin: String): Boolean = get(context).getString(KEY_PIN_HASH, null) == hash(pin)
+
+    private fun hash(value: String): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        return md.digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
 }

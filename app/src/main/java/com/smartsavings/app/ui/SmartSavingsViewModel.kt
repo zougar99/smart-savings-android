@@ -163,6 +163,15 @@ class SmartSavingsViewModel(
 
     fun deleteDebt(debt: DebtEntity) = viewModelScope.launch { repo.deleteDebt(debt) }
 
+    fun splitBill(total: Double, people: List<String>, type: String = "owed_to_me", note: String = "Split bill") = viewModelScope.launch {
+        val clean = people.map { it.trim() }.filter { it.isNotBlank() }
+        if (total <= 0.0 || clean.isEmpty()) return@launch
+        val share = total / clean.size
+        clean.forEach { person ->
+            repo.upsertDebt(DebtEntity(person = person, amount = share, type = type, note = note))
+        }
+    }
+
     fun updateAppearance(value: String) = viewModelScope.launch { repo.updateSettings { it.copy(appearance = value) } }
     fun toggleReminders(enabled: Boolean) = viewModelScope.launch { repo.updateSettings { it.copy(dailyReminderEnabled = enabled) } }
     fun toggleBudgetAlerts(enabled: Boolean) = viewModelScope.launch { repo.updateSettings { it.copy(budgetAlertsEnabled = enabled) } }
@@ -235,6 +244,14 @@ class SmartSavingsViewModel(
 
     suspend fun driveHistory(token: String): Result<List<DriveFile>> = runCatching {
         requireNotNull(container) { "Synchronisation indisponible" }.syncEngine.listHistory(token)
+    }
+
+    suspend fun testDriveConnection(token: String): Result<String> = runCatching {
+        requireNotNull(container) { "Synchronisation indisponible" }.syncEngine.testConnection(token)
+    }
+
+    suspend fun recreateDriveBackup(token: String): Result<SyncOutcome> = runCatching {
+        requireNotNull(container) { "Synchronisation indisponible" }.syncEngine.recreateBackup(token)
     }
 
     suspend fun restoreFromDrive(token: String, file: DriveFile): Result<SyncOutcome> = runCatching {
