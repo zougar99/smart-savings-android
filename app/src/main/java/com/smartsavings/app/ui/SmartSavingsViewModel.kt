@@ -17,6 +17,7 @@ import com.smartsavings.app.sync.SyncWorker
 import com.smartsavings.app.util.DebtMath
 import com.smartsavings.app.util.ExpenseCategorizer
 import com.smartsavings.app.util.InsightEngine
+import com.smartsavings.app.util.CashflowForecast
 import com.smartsavings.app.util.SmsParser
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,9 @@ class SmartSavingsViewModel(
     val insights = combine(dashboard, debts) { summary, debtList ->
         InsightEngine.generate(summary, DebtMath.summarize(debtList), debtList)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val forecast = combine(repo.observeExpenses(), repo.observeRecurring()) { expenses, recurring ->
+        CashflowForecast.totalForecastExpense(now = System.currentTimeMillis(), expenses = expenses, recurring = recurring)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
 
     fun addExpense(amount: Double, category: String, note: String, source: String = "manual", date: Long = System.currentTimeMillis()) =
         viewModelScope.launch { repo.addExpense(amount, category, note, source, date) }

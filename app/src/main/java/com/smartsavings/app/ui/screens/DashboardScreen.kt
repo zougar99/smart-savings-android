@@ -59,6 +59,7 @@ fun DashboardScreen(
     val settings by vm.settings.collectAsState()
     val debtSummary by vm.debtSummary.collectAsState()
     val insights by vm.insights.collectAsState()
+    val forecast by vm.forecast.collectAsState()
     val currency = settings?.currency ?: "MAD"
     val monthLabel = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH))
 
@@ -103,6 +104,7 @@ fun DashboardScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 StatPill("Moy./jour", MoneyFormatter.compact(summary.dailyAverage, currency), Modifier.weight(1f))
                 StatPill("Projection", MoneyFormatter.compact(summary.projectedMonthEnd, currency), Modifier.weight(1f))
+                StatPill("Prévision 30j", MoneyFormatter.compact(forecast, currency), Modifier.weight(1f))
                 StatPill("Streak", "${summary.streak} 🔥", Modifier.weight(1f))
             }
         }
