@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -45,8 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.smartsavings.app.R
 import com.smartsavings.app.sync.DriveAuth
 import com.smartsavings.app.sync.DriveFile
 import com.smartsavings.app.sync.SecureStore
@@ -55,8 +56,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private val syncDateFormat = SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.FRENCH)
 
 /**
  * Google Drive backup card.
@@ -71,6 +70,7 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by vm.syncState.collectAsState()
+    val syncDateFormat = remember { SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.getDefault()) }
 
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -89,7 +89,7 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
                 connected = true
             },
             onFailure = { error ->
-                val message = error.message ?: "Erreur de synchronisation"
+                val message = error.message ?: context.getString(R.string.sync_error_generic)
                 status = message
                 vm.recordSyncError(message)
                 if (message.contains("expir", ignoreCase = true) || message.contains("401")) {
@@ -104,20 +104,20 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         if (result.resultCode != Activity.RESULT_OK) {
-            status = "Connexion Google annulée."
+            status = context.getString(R.string.drive_google_cancelled)
             return@rememberLauncherForActivityResult
         }
         runCatching { DriveAuth.resultFromIntent(context, result.data) }
             .onSuccess { auth ->
                 val token = auth.accessToken
                 if (token.isNullOrBlank()) {
-                    status = "Google n'a pas renvoyé de jeton d'accès."
+                    status = context.getString(R.string.drive_no_token)
                 } else {
                     SecureStore.saveToken(context, token)
                     scope.launch { applyToken(token) }
                 }
             }
-            .onFailure { status = "Connexion Google échouée : ${it.message}" }
+            .onFailure { status = context.getString(R.string.drive_connect_failed, it.message ?: "") }
     }
 
     fun connect() {
@@ -134,7 +134,7 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
                         val token = auth.accessToken
                         if (token.isNullOrBlank()) {
                             busy = false
-                            status = "Connexion impossible. Vérifiez que Google Play est à jour."
+                            status = context.getString(R.string.drive_play_outdated)
                         } else {
                             SecureStore.saveToken(context, token)
                             scope.launch { applyToken(token) }
@@ -142,12 +142,12 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
                     }
                 }.addOnFailureListener { error ->
                     busy = false
-                    status = "Google : ${error.message}"
+                    status = "${context.getString(R.string.google_error_prefix)} : ${error.message}"
                 }
             }
             .onFailure { error ->
                 busy = false
-                status = "Google indisponible : ${error.message}"
+                status = context.getString(R.string.drive_google_unavailable, error.message ?: "")
             }
     }
 
@@ -155,10 +155,10 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
         if (busy) return
         scope.launch {
             busy = true
-            val token = runCatching { DriveAuth.token(context) }.getOrNull()
+            val token = driveToken(context)
             if (token == null) {
                 busy = false
-                status = "Autorisation Google requise."
+                status = context.getString(R.string.drive_auth_required)
                 connect()
             } else {
                 applyToken(token)
@@ -166,7 +166,7 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
         }
     }
 
-    SectionCard("Google Drive") {
+    SectionCard(stringResource(R.string.drive_google_title)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 if (connected) Icons.Default.CloudDone else Icons.Default.CloudOff,
@@ -177,15 +177,19 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (connected) "Sauvegarde cloud active" else "Non connecté",
+                    if (connected) stringResource(R.string.drive_connected) else stringResource(R.string.drive_not_connected),
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     when {
                         state?.lastError != null -> state?.lastError ?: ""
                         state?.lastSyncedAt?.let { it > 0 } == true ->
-                            "Dernière sync : ${syncDateFormat.format(Date(state!!.lastSyncedAt))} · rév. ${state?.revision}"
-                        else -> "Connectez-vous pour sauvegarder vos données sur tous vos appareils."
+                            stringResource(
+                                R.string.drive_last_sync,
+                                syncDateFormat.format(Date(state!!.lastSyncedAt)),
+                                state?.revision?.toString() ?: "0"
+                            )
+                        else -> stringResource(R.string.drive_hint_connect)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (state?.lastError != null) MaterialTheme.colorScheme.error
@@ -199,15 +203,15 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
             Button(onClick = { syncNow() }, enabled = !busy, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (connected) "Synchroniser" else "Connecter")
+                Text(if (connected) stringResource(R.string.drive_sync_action) else stringResource(R.string.drive_connect_action))
             }
             OutlinedButton(
                 onClick = {
                     scope.launch {
                         busy = true
-                        val token = runCatching { DriveAuth.token(context) }.getOrNull()
+                        val token = driveToken(context)
                         if (token == null) {
-                            status = "Autorisez Google Drive d'abord."
+                            status = context.getString(R.string.drive_authorize_first)
                         } else {
                             vm.driveHistory(token).fold(
                                 onSuccess = { history = it; showHistory = true },
@@ -222,40 +226,40 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
             ) {
                 Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Historique")
+                Text(stringResource(R.string.drive_history))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = {
                 scope.launch {
                     busy = true
-                    val token = runCatching { DriveAuth.token(context) }.getOrNull()
-                    if (token == null) status = "Autorisez Google Drive d'abord."
+                    val token = driveToken(context)
+                    if (token == null) status = context.getString(R.string.drive_authorize_first)
                     else vm.testDriveConnection(token).fold(onSuccess = { status = it }, onFailure = { status = it.message })
                     busy = false
                 }
-            }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Test") }
-            OutlinedButton(onClick = { SecureStore.clearToken(context); connected = false; connect() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Re-auth") }
+            }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.drive_test)) }
+            OutlinedButton(onClick = { SecureStore.clearToken(context); connected = false; connect() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.drive_reauth)) }
             OutlinedButton(onClick = {
                 scope.launch {
                     busy = true
-                    val token = runCatching { DriveAuth.token(context) }.getOrNull()
-                    if (token == null) status = "Autorisez Google Drive d'abord."
+                    val token = driveToken(context)
+                    if (token == null) status = context.getString(R.string.drive_authorize_first)
                     else vm.recreateDriveBackup(token).fold(onSuccess = { status = it.message; connected = true }, onFailure = { status = it.message })
                     busy = false
                 }
-            }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Recréer") }
+            }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.drive_recreate)) }
         }
 
         Text(
-            "Sauvegarde automatique",
+            stringResource(R.string.drive_auto_backup),
             style = MaterialTheme.typography.bodyMedium
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Toutes les 12 heures", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.drive_auto_12h), style = MaterialTheme.typography.labelLarge)
                 Text(
-                    "Nécessite une connexion ; les modifications sont fusionnées par révision.",
+                    stringResource(R.string.drive_auto_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -268,10 +272,10 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Chiffrer les sauvegardes", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.drive_encrypt), style = MaterialTheme.typography.labelLarge)
                 Text(
-                    if (vm.hasBackupPassphrase()) "Phrase secrète configurée (AES)."
-                    else "AES-256 avec une phrase secrète locale.",
+                    if (vm.hasBackupPassphrase()) stringResource(R.string.drive_encrypt_configured)
+                    else stringResource(R.string.drive_encrypt_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -316,12 +320,12 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
                 onClick = {
                     SecureStore.clearToken(context)
                     connected = false
-                    status = "Déconnecté de Google Drive."
+                    status = context.getString(R.string.drive_disconnected)
                 }
             ) {
                 Icon(Icons.Default.CloudOff, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Déconnecter")
+                Text(stringResource(R.string.drive_disconnect))
             }
         }
     }
@@ -329,17 +333,17 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
     if (showPassphrase) {
         AlertDialog(
             onDismissRequest = { showPassphrase = false },
-            title = { Text("Phrase secrète de sauvegarde") },
+            title = { Text(stringResource(R.string.drive_passphrase_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Elle chiffre vos sauvegardes Drive. Notez-la : sans elle, les sauvegardes sont irrécupérables.",
+                        stringResource(R.string.drive_passphrase_body),
                         style = MaterialTheme.typography.bodySmall
                     )
                     OutlinedTextField(
                         value = passphrase,
                         onValueChange = { passphrase = it },
-                        label = { Text("Phrase secrète") },
+                        label = { Text(stringResource(R.string.drive_passphrase_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -353,10 +357,10 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
                         passphrase = ""
                     },
                     enabled = passphrase.length >= 6
-                ) { Text("Activer") }
+                ) { Text(stringResource(R.string.drive_activate)) }
             },
             dismissButton = {
-                TextButton(onClick = { showPassphrase = false }) { Text("Annuler") }
+                TextButton(onClick = { showPassphrase = false }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
@@ -364,10 +368,10 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
     if (showHistory) {
         AlertDialog(
             onDismissRequest = { showHistory = false },
-            title = { Text("Historique Drive") },
+            title = { Text(stringResource(R.string.drive_history_title)) },
             text = {
                 if (history.isEmpty()) {
-                    Text("Aucune sauvegarde dans l'historique pour l'instant.")
+                    Text(stringResource(R.string.drive_no_history))
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         history.forEach { file ->
@@ -391,7 +395,7 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
                                     )
                                 }
                                 IconButton(onClick = { restoreTarget = file }) {
-                                    Icon(Icons.Default.Restore, contentDescription = "Restaurer", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Restore, contentDescription = stringResource(R.string.drive_restore_action), modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -399,7 +403,7 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showHistory = false }) { Text("Fermer") }
+                TextButton(onClick = { showHistory = false }) { Text(stringResource(R.string.drive_close)) }
             }
         )
     }
@@ -407,11 +411,10 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
     restoreTarget?.let { file ->
         AlertDialog(
             onDismissRequest = { restoreTarget = null },
-            title = { Text("Restaurer cette sauvegarde ?") },
+            title = { Text(stringResource(R.string.drive_restore_title)) },
             text = {
                 Text(
-                    "Les données actuelles seront remplacées par « ${file.name} ». " +
-                        "Une copie locale récente reste envoyée vers Drive lors de la prochaine synchronisation.",
+                    stringResource(R.string.drive_restore_body, file.name),
                     style = MaterialTheme.typography.bodySmall
                 )
             },
@@ -422,9 +425,9 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
                         restoreTarget = null
                         scope.launch {
                             busy = true
-                            val token = runCatching { DriveAuth.token(context) }.getOrNull()
+                            val token = driveToken(context)
                             if (token == null) {
-                                status = "Autorisation Google requise."
+                                status = context.getString(R.string.drive_auth_required)
                             } else {
                                 vm.restoreFromDrive(token, target).fold(
                                     onSuccess = { status = it.message; showHistory = false },
@@ -434,11 +437,20 @@ fun DriveSyncSection(vm: SmartSavingsViewModel) {
                             busy = false
                         }
                     }
-                ) { Text("Restaurer") }
+                ) { Text(stringResource(R.string.drive_restore_action)) }
             },
             dismissButton = {
-                TextButton(onClick = { restoreTarget = null }) { Text("Annuler") }
+                TextButton(onClick = { restoreTarget = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
+}
+
+/**
+ * Returns a usable Drive access token, or null when the user must grant access.
+ */
+suspend fun driveToken(context: android.content.Context): String? = try {
+    DriveAuth.token(context)
+} catch (e: Exception) {
+    null
 }

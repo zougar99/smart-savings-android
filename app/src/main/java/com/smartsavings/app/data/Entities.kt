@@ -97,6 +97,21 @@ data class ProcessedSmsEntity(
     val date: Long = System.currentTimeMillis()
 )
 
+/** Purchase/wishlist savings goal (phone, PC, etc.). */
+@Entity(tableName = "purchase_goals")
+data class PurchaseGoalEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val targetAmount: Double,
+    val savedAmount: Double = 0.0,
+    val targetDate: Long? = null,
+    val note: String = "",
+    val productUrl: String = "",
+    val purchased: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 /** Global settings, gamification state and savings goal in a single row. */
 @Entity(tableName = "app_settings")
 data class AppSettingsEntity(
@@ -121,5 +136,7 @@ data class AppSettingsEntity(
     val lastExpenseDate: Long = 0L,
     val totalPoints: Int = 0,
     /** comma separated badge ids */
-    val unlockedBadges: String = ""
+    val unlockedBadges: String = "",
+    val lastUpdateCheckAt: Long = 0L,
+    val dismissedUpdateVersion: String = ""
 )

@@ -30,7 +30,7 @@ class SyncEngine(
         val remoteRaw = try {
             drive.download(token, remoteFile.id)
         } catch (e: DriveException) {
-            if (e.message?.contains("404") == true) {
+            if (isNotFound(e)) {
                 return push(token, state.revision + 1, null, "Fichier Drive introuvable, nouvelle sauvegarde créée.")
             }
             throw e
@@ -128,7 +128,7 @@ class SyncEngine(
             try {
                 drive.updateJsonFile(token, fileId, payload)
             } catch (e: DriveException) {
-                if (e.message?.contains("404") == true) {
+                if (isNotFound(e)) {
                     drive.createJsonFile(token, name, payload)
                 } else throw e
             }
@@ -192,6 +192,12 @@ class SyncEngine(
         return CryptoUtils.decrypt(raw, passphrase)
     }
 
+
+
+    private fun isNotFound(e: DriveException): Boolean {
+        val msg = e.message.orEmpty()
+        return msg.contains("404") || msg.contains("notFound", ignoreCase = true) || msg.contains("introuvable", ignoreCase = true)
+    }
     private fun stamp(): String =
         SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
 }

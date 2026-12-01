@@ -28,4 +28,9 @@ object DateUtils {
         val date = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
         return "${date.dayOfMonth.toString().padStart(2, '0')}/${date.monthValue.toString().padStart(2, '0')}/${date.year}"
     }
+
+    fun formatDate(timestamp: Long): String = prettyDate(timestamp)
+
+    fun isoDate(timestamp: Long): String =
+        Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate().toString()
 }

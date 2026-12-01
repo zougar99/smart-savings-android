@@ -9,21 +9,44 @@ android {
     namespace = "com.smartsavings.app"
     compileSdk = 36
 
+    // v1.1.2 was published signed with the local debug keystore. Android only
+    // installs an update over an existing app when the signature matches, so we
+    // reuse that key by default. Override with -P flags to use a dedicated key.
+    val debugKeystore = File(System.getProperty("user.home"), ".android/debug.keystore")
+    val releaseKeystore = providers.gradleProperty("releaseStoreFile").orNull
+        ?.let { File(it) }
+        ?: File(rootProject.projectDir, "release.keystore").takeIf { it.exists() }
+        ?: debugKeystore.takeIf { it.exists() }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("compat") {
+                storeFile = releaseKeystore
+                storePassword = providers.gradleProperty("releaseStorePassword").orElse("android").get()
+                keyAlias = providers.gradleProperty("releaseKeyAlias").orElse("androiddebugkey").get()
+                keyPassword = providers.gradleProperty("releaseKeyPassword").orElse("android").get()
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.smartsavings.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.1.2"
+        versionCode = 14
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Optional: only needed if you later add a backend that refreshes tokens offline.
         buildConfigField("String", "DRIVE_WEB_CLIENT_ID", "\"${providers.gradleProperty("driveWebClientId").orElse("").get()}\"")
+        // Optional public JSON manifest for updates when the GitHub repo is private.
+        buildConfigField("String", "UPDATE_MANIFEST_URL", "\"${providers.gradleProperty("updateManifestUrl").orElse("").get()}\"")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("compat")
         }
     }
 

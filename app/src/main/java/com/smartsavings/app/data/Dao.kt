@@ -91,6 +91,22 @@ interface SmartSavingsDao {
     @Delete
     suspend fun deleteDebt(debt: DebtEntity)
 
+    // Purchase goals
+    @Query("SELECT * FROM purchase_goals ORDER BY purchased ASC, updatedAt DESC")
+    fun observePurchaseGoals(): Flow<List<PurchaseGoalEntity>>
+
+    @Query("SELECT * FROM purchase_goals ORDER BY purchased ASC, updatedAt DESC")
+    suspend fun purchaseGoalsOnce(): List<PurchaseGoalEntity>
+
+    @Upsert
+    suspend fun upsertPurchaseGoal(goal: PurchaseGoalEntity): Long
+
+    @Delete
+    suspend fun deletePurchaseGoal(goal: PurchaseGoalEntity)
+
+    @Query("DELETE FROM purchase_goals")
+    suspend fun clearPurchaseGoals()
+
     // Sync state
     @Query("SELECT * FROM sync_state WHERE id = 1")
     fun observeSyncState(): Flow<SyncStateEntity?>

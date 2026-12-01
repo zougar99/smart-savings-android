@@ -57,16 +57,38 @@ class DriveService {
                 put("parents", JSONArray().put("appDataFolder"))
             }
             val body = buildMultipart(boundary, metadata.toString(), content)
-            val json = JSONObject(
-                request(
-                    "POST",
-                    "$UPLOAD_ENDPOINT/files?uploadType=multipart&fields=id,name,modifiedTime,size",
-                    token,
-                    body.toByteArray(Charsets.UTF_8),
-                    "multipart/related; boundary=$boundary"
+            try {
+                val json = JSONObject(
+                    request(
+                        "POST",
+                        "$UPLOAD_ENDPOINT?uploadType=multipart&fields=id,name,modifiedTime,size",
+                        token,
+                        body.toByteArray(Charsets.UTF_8),
+                        "multipart/related; boundary=$boundary"
+                    )
                 )
-            )
-            json.toDriveFile()
+                json.toDriveFile()
+            } catch (e: DriveException) {
+                if (!isNotFound(e)) throw e
+                // Some accounts/devices return 404 from the upload endpoint. Drive also
+                // accepts a metadata-only create on the regular endpoint, so retry there
+                // and then write the content with a PATCH.
+                val created = JSONObject(
+                    request(
+                        "POST",
+                        "$FILES_ENDPOINT?fields=id,name,modifiedTime,size",
+                        token,
+                        metadata.toString().toByteArray(Charsets.UTF_8),
+                        "application/json; charset=UTF-8"
+                    )
+                ).toDriveFile()
+                try {
+                    updateJsonFile(token, created.id, content)
+                } catch (mediaError: DriveException) {
+                    runCatching { deleteFile(token, created.id) }
+                    throw mediaError
+                }
+            }
         }
 
     suspend fun updateJsonFile(token: String, fileId: String, content: String): DriveFile =
@@ -74,7 +96,7 @@ class DriveService {
             val json = JSONObject(
                 request(
                     "PATCH",
-                    "$UPLOAD_ENDPOINT/files/$fileId?uploadType=media&fields=id,name,modifiedTime,size",
+                    "$UPLOAD_ENDPOINT/$fileId?uploadType=media&fields=id,name,modifiedTime,size",
                     token,
                     content.toByteArray(Charsets.UTF_8),
                     "application/json; charset=UTF-8"
@@ -125,18 +147,31 @@ class DriveService {
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val text = stream?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
         connection.disconnect()
-        if (code !in 200..299) throw DriveException("${friendlyError(code, text)} [$method ${url.substringBefore("?")}]")
+        if (code !in 200..299) {
+            val endpoint = url.substringBefore("?")
+            throw DriveException("${friendlyError(code, text)} [$method $endpoint] (code=$code)")
+        }
         return text
     }
 
     private fun friendlyError(code: Int, body: String): String {
-        val message = runCatching { JSONObject(body).getJSONObject("error").optString("message") }.getOrNull()
+        val parsed = runCatching { JSONObject(body).getJSONObject("error").optString("message") }.getOrNull()
+        val detail = parsed?.takeIf { it.isNotBlank() }
+            ?: body.trim().take(300).replace(Regex("\\s+"), " ").takeIf { it.isNotBlank() }
         return when {
             code == 401 -> "Session Google expirée. Reconnectez-vous depuis Réglages."
-            code == 403 -> "Accès Drive refusé ou quota dépassé. ${message.orEmpty()}"
-            !message.isNullOrBlank() -> "Drive (HTTP $code) : $message"
+            code == 403 -> "Accès Drive refusé ou quota dépassé. ${detail.orEmpty()}".trim()
+            code == 404 -> "Fichier Drive introuvable (404). ${detail.orEmpty()}".trim()
+            !detail.isNullOrBlank() -> "Drive (HTTP $code) : $detail"
             else -> "Drive (HTTP $code)"
         }
+    }
+
+    private fun isNotFound(e: DriveException): Boolean {
+        val msg = e.message.orEmpty()
+        return msg.contains("404") ||
+            msg.contains("notFound", ignoreCase = true) ||
+            msg.contains("introuvable", ignoreCase = true)
     }
 
     private companion object {

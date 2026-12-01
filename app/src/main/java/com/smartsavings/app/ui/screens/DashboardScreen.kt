@@ -75,6 +75,7 @@ fun DashboardScreen(
     val persona by vm.spendingPersona.collectAsState()
     val subscriptions by vm.subscriptions.collectAsState()
     val rollovers by vm.rollovers.collectAsState()
+    val purchaseGoals by vm.purchaseGoals.collectAsState()
     val currency = settings?.currency ?: "MAD"
     val monthLabel = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH))
     var search by remember { mutableStateOf("") }
@@ -253,6 +254,21 @@ fun DashboardScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+        item {
+            SectionCard(stringResource(R.string.purchase_goals)) {
+                if (purchaseGoals.isEmpty()) {
+                    Text(stringResource(R.string.no_purchase_goals), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    purchaseGoals.filter { !it.purchased }.take(3).forEach { g ->
+                        Text("${g.name}: ${MoneyFormatter.compact(g.savedAmount, currency)} / ${MoneyFormatter.compact(g.targetAmount, currency)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        ProgressRow(stringResource(R.string.progress), g.savedAmount, g.targetAmount, MaterialTheme.colorScheme.tertiary)
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    val bought = purchaseGoals.count { it.purchased }
+                    if (bought > 0) Text(stringResource(R.string.purchased_count, bought), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         item {

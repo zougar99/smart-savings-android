@@ -10,10 +10,14 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.smartsavings.app.ui.SmartSavingsApp
 import com.smartsavings.app.ui.SmartSavingsViewModel
 import com.smartsavings.app.ui.components.LockGate
 import com.smartsavings.app.ui.theme.SmartSavingsTheme
+import com.smartsavings.app.update.UpdateInstaller
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     private val vm: SmartSavingsViewModel by viewModels {
@@ -32,6 +36,7 @@ class MainActivity : AppCompatActivity() {
             requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         val initialTab = if (intent?.getBooleanExtra("open_add", false) == true) 1 else 0
+        vm.checkForUpdate(manual = false)
         setContent {
             val settings by vm.settings.collectAsState()
             SmartSavingsTheme(appearance = settings?.appearance ?: "system") {
@@ -40,5 +45,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        UpdateInstaller.setAppInForeground(true)
+        lifecycleScope.launch(Dispatchers.IO) {
+            UpdateInstaller.reconcile(this@MainActivity)
+        }
+    }
+
+    override fun onStop() {
+        UpdateInstaller.setAppInForeground(false)
+        super.onStop()
     }
 }

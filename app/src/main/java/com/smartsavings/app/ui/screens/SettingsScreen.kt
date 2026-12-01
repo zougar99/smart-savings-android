@@ -52,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import com.smartsavings.app.R
 import com.smartsavings.app.sync.SecureStore
 import com.smartsavings.app.ui.SmartSavingsViewModel
+import com.smartsavings.app.ui.UpdateUiState
 import com.smartsavings.app.ui.components.DriveSyncSection
 import com.smartsavings.app.ui.components.SectionCard
 import java.io.BufferedReader
@@ -247,6 +248,36 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
 
         DriveSyncSection(vm)
 
+        val updateState by vm.updateState.collectAsState()
+        SectionCard(stringResource(R.string.github_update)) {
+            val currentVersion = com.smartsavings.app.BuildConfig.VERSION_NAME
+            Text(stringResource(R.string.installed_version, currentVersion), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.update_check_desc), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            when (val st = updateState) {
+                is UpdateUiState.Idle -> Text(stringResource(R.string.update_auto_check), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                is UpdateUiState.Checking -> Text(stringResource(R.string.checking_update), style = MaterialTheme.typography.bodySmall)
+                is UpdateUiState.UpToDate -> Text(stringResource(R.string.up_to_date, st.currentVersion), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                is UpdateUiState.Error -> Text("${stringResource(R.string.error)}: ${st.message}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                is UpdateUiState.Available -> {
+                    Text(stringResource(R.string.update_available, st.release.versionName), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    if (st.release.body.isNotBlank()) Text(st.release.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            val started = vm.downloadUpdate(st.release)
+                            exportStatus = if (started) context.getString(R.string.download_started) else context.getString(R.string.apk_not_found)
+                        }, enabled = st.release.apkUrl != null) { Text(stringResource(R.string.download_install)) }
+                        TextButton(onClick = { vm.dismissUpdate(st.release.versionName) }) { Text(stringResource(R.string.ignore_update)) }
+                    }
+                    if (st.release.apkUrl == null) {
+                        Text(stringResource(R.string.no_apk_attached), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.checkForUpdate(manual = true) }) { Text(stringResource(R.string.check_now)) }
+            }
+        }
+
         SectionCard(stringResource(R.string.smart_features)) {
             SettingToggle(stringResource(R.string.daily_reminder), stringResource(R.string.daily_reminder_desc), settings?.dailyReminderEnabled == true) { vm.toggleReminders(it) }
             Divider()
@@ -270,23 +301,25 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             Divider()
             OutlinedButton(onClick = {
                 com.smartsavings.app.notifications.NotificationHelper.show(
-                    context, 9999, "Smart Savings", "Notification test ✅ - tes alertes marchent."
+                    context, 9999,
+                    context.getString(R.string.notification_test_title),
+                    context.getString(R.string.notification_test_body_rich)
                 )
-                exportStatus = "Notification envoyée."
-            }) { Text("Tester notification") }
+                exportStatus = context.getString(R.string.notification_test_sent)
+            }) { Text(stringResource(R.string.test_notification)) }
         }
 
         SectionCard(stringResource(R.string.security)) {
-            SettingToggle("Face ID / Empreinte", "Utiliser la biométrie du téléphone (Face ID/empreinte) pour déverrouiller.", settings?.biometricLock == true) { vm.toggleBiometric(it) }
+            SettingToggle(stringResource(R.string.biometric_lock), stringResource(R.string.biometric_lock_desc), settings?.biometricLock == true) { vm.toggleBiometric(it) }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Code PIN (app)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                    Text(if (pinEnabled) "PIN actif - indépendant du téléphone" else "Créer un code PIN dans l'app (sans utiliser le code du téléphone)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.app_pin), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(if (pinEnabled) stringResource(R.string.pin_active) else stringResource(R.string.pin_create_desc), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pinInput = ""; showPinDialog = true }) { Text(if (pinEnabled) "Changer" else "Définir") }
-                    if (pinEnabled) TextButton(onClick = { SecureStore.clearPin(context); exportStatus = "PIN désactivé" }) { Text("Off") }
+                    OutlinedButton(onClick = { pinInput = ""; showPinDialog = true }) { Text(if (pinEnabled) stringResource(R.string.change) else stringResource(R.string.set_pin)) }
+                    if (pinEnabled) TextButton(onClick = { SecureStore.clearPin(context); exportStatus = context.getString(R.string.pin_disabled) }) { Text(stringResource(R.string.off)) }
                 }
             }
             Text(stringResource(R.string.security_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -304,7 +337,7 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { pdfExportLauncher.launch("smart-savings-report.pdf") }) { Text(stringResource(R.string.export_pdf)) }
-                OutlinedButton(onClick = { encryptedExportLauncher.launch("smart-savings-backup-encrypted.json") }) { Text("Export chiffré") }
+                OutlinedButton(onClick = { encryptedExportLauncher.launch("smart-savings-backup-encrypted.json") }) { Text(stringResource(R.string.export_encrypted)) }
             }
             exportStatus?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -312,13 +345,20 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         }
 
         SectionCard(stringResource(R.string.about)) {
-            Text("Smart Savings · v1.1.2", fontWeight = FontWeight.SemiBold)
+            val ver = com.smartsavings.app.BuildConfig.VERSION_NAME
+            Text("${stringResource(R.string.app_name)} — v$ver", fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.about_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(R.string.about_credits, ver),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                     .padding(12.dp)
             ) {
                 Text(stringResource(R.string.about_tip), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -330,23 +370,23 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     if (showPinDialog) {
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
-            title = { Text("PIN") },
+            title = { Text(stringResource(R.string.app_pin)) },
             text = {
                 OutlinedTextField(
                     value = pinInput,
                     onValueChange = { pinInput = it.filter(Char::isDigit).take(8) },
-                    label = { Text("4-8 chiffres") },
+                    label = { Text(stringResource(R.string.pin_digits_hint)) },
                     singleLine = true
                 )
             },
             confirmButton = {
                 Button(onClick = {
-                    if (pinInput.length < 4) exportStatus = "PIN trop court"
-                    else { SecureStore.setPin(context, pinInput); exportStatus = "PIN enregistré" }
+                    if (pinInput.length < 4) exportStatus = context.getString(R.string.pin_too_short)
+                    else { SecureStore.setPin(context, pinInput); exportStatus = context.getString(R.string.pin_saved) }
                     showPinDialog = false
-                }) { Text("Enregistrer") }
+                }) { Text(stringResource(R.string.save)) }
             },
-            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }

@@ -2,6 +2,7 @@ package com.smartsavings.app.ui.components
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
@@ -36,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +48,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.smartsavings.app.R
 import com.smartsavings.app.sync.SecureStore
 
 /**
@@ -54,7 +57,7 @@ import com.smartsavings.app.sync.SecureStore
  * Safety rules:
  *  - if no biometric or device credential is enrolled the gate opens instead of trapping the user,
  *  - the gate re-locks when the app goes to the background,
- *  - the prompt is only shown on demand, never in a retry loop.
+ *  - the biometric prompt is shown automatically once per locked session, and PIN stays as fallback.
  */
 @Composable
 fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
@@ -74,11 +77,8 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
 
     val biometricAvailable = remember(context) {
         runCatching {
-            BiometricManager.from(context).canAuthenticate(
-                BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
-            ) == BiometricManager.BIOMETRIC_SUCCESS
+            BiometricManager.from(context).canAuthenticate(allowedAuthenticators()) ==
+                BiometricManager.BIOMETRIC_SUCCESS
         }.getOrDefault(false)
     }
 
@@ -99,20 +99,22 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
         return
     }
 
-    val promptInfo = remember {
+    val unlockTitle = stringResource(R.string.unlock_title)
+    val unlockSubtitle = stringResource(R.string.unlock_subtitle)
+    val unlockUnavailable = stringResource(R.string.unlock_unavailable)
+    val pinIncorrect = stringResource(R.string.pin_incorrect)
+    val promptInfo = remember(unlockTitle, unlockSubtitle) {
         BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Smart Savings")
-            .setSubtitle("Unlock to access your finances")
-            .setAllowedAuthenticators(
-                BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
-            )
+            .setTitle(unlockTitle)
+            .setSubtitle(unlockSubtitle)
+            .setAllowedAuthenticators(allowedAuthenticators())
             .build()
     }
 
     val unlockBiometric: () -> Unit = {
-        if (activity == null) unlocked = true else {
+        if (activity == null) {
+            error = unlockUnavailable
+        } else {
             val prompt = BiometricPrompt(
                 activity,
                 ContextCompat.getMainExecutor(context),
@@ -120,8 +122,11 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         error = null; unlocked = true
                     }
+
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                        if (errorCode != BiometricPrompt.ERROR_USER_CANCELED && errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                        if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                            errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                        ) {
                             error = errString.toString()
                         }
                     }
@@ -129,6 +134,12 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
             )
             prompt.authenticate(promptInfo)
         }
+    }
+
+    // Show Face ID / fingerprint as soon as the gate appears (and again after returning
+    // from background). It is a one-shot effect: cancelling the prompt does not retry.
+    LaunchedEffect(unlocked, biometricAvailable, activity) {
+        if (!unlocked && biometricAvailable && activity != null) unlockBiometric()
     }
 
     Box(
@@ -143,23 +154,23 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
                 modifier = Modifier.size(84.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Default.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp)) }
-            Text("Smart Savings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("Vos finances sont protégées.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(stringResource(R.string.unlock_protected), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
             if (pinEnabled) {
                 OutlinedTextField(
                     value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8) },
-                    label = { Text("PIN") }, singleLine = true,
+                    label = { Text(stringResource(R.string.pin_label)) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Button(onClick = {
-                    if (SecureStore.verifyPin(context, pin)) { error = null; unlocked = true } else error = "PIN incorrect"
-                }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text("Déverrouiller avec PIN") }
+                    if (SecureStore.verifyPin(context, pin)) { error = null; unlocked = true } else error = pinIncorrect
+                }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text(stringResource(R.string.unlock_pin)) }
             }
             if (biometricAvailable) {
                 Button(onClick = unlockBiometric, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Text(if (pinEnabled) "Utiliser biométrie" else "Déverrouiller")
+                    Text(if (pinEnabled) stringResource(R.string.unlock_biometric) else stringResource(R.string.unlock))
                 }
             }
             error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFD5D5), textAlign = TextAlign.Center) }
@@ -175,3 +186,17 @@ private fun Context.findFragmentActivity(): FragmentActivity? {
     }
     return current as? FragmentActivity
 }
+
+/**
+ * DEVICE_CREDENTIAL can only be combined with biometrics on Android 11+.
+ * On older devices we authenticate with biometrics only and rely on the app PIN fallback.
+ */
+private fun allowedAuthenticators(): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    } else {
+        BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.BIOMETRIC_WEAK
+    }

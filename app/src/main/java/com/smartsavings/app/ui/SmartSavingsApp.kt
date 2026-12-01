@@ -14,6 +14,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,6 +34,8 @@ private data class Tab(val label: String, val icon: ImageVector)
 
 @Composable
 fun SmartSavingsApp(vm: SmartSavingsViewModel, initialTab: Int = 0) {
+    val updateState = vm.updateState.collectAsState().value
+    val updateBadge = updateState is com.smartsavings.app.ui.UpdateUiState.Available
     val tabs = listOf(
         Tab(stringResource(R.string.tab_home), Icons.Default.Home),
         Tab(stringResource(R.string.tab_add), Icons.Default.AddCircle),
@@ -50,7 +53,15 @@ fun SmartSavingsApp(vm: SmartSavingsViewModel, initialTab: Int = 0) {
                     NavigationBarItem(
                         selected = selected == index,
                         onClick = { selected = index },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                        icon = {
+                            if (updateBadge && index == 5) {
+                                androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge() }) {
+                                    Icon(tab.icon, contentDescription = tab.label)
+                                }
+                            } else {
+                                Icon(tab.icon, contentDescription = tab.label)
+                            }
+                        },
                         label = { Text(tab.label) }
                     )
                 }

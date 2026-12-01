@@ -52,6 +52,7 @@ class SmartSavingsRepository(
     fun observeBudgets(): Flow<List<CategoryBudgetEntity>> = dao.observeBudgets()
     fun observeRecurring(): Flow<List<RecurringExpenseEntity>> = dao.observeRecurringExpenses()
     fun observeDebts(): Flow<List<DebtEntity>> = dao.observeDebts()
+    fun observePurchaseGoals(): Flow<List<PurchaseGoalEntity>> = dao.observePurchaseGoals()
     fun observeSettings(): Flow<AppSettingsEntity?> = dao.observeSettings()
     fun observeSyncState(): Flow<SyncStateEntity?> = dao.observeSyncState()
 
@@ -279,6 +280,17 @@ class SmartSavingsRepository(
         markDirty()
     }
 
+    // Purchase goals -----------------------------------------------
+    suspend fun upsertPurchaseGoal(goal: PurchaseGoalEntity) {
+        dao.upsertPurchaseGoal(goal.copy(updatedAt = System.currentTimeMillis()))
+        markDirty()
+    }
+
+    suspend fun deletePurchaseGoal(goal: PurchaseGoalEntity) {
+        dao.deletePurchaseGoal(goal)
+        markDirty()
+    }
+
     suspend fun toggleDebtSettled(debt: DebtEntity) = upsertDebt(debt.copy(settled = !debt.settled))
 
     // ------------------------------------------------------------------
@@ -332,6 +344,8 @@ class SmartSavingsRepository(
             put("lastExpenseDate", settings.lastExpenseDate)
             put("totalPoints", settings.totalPoints)
             put("unlockedBadges", settings.unlockedBadges)
+            put("lastUpdateCheckAt", settings.lastUpdateCheckAt)
+            put("dismissedUpdateVersion", settings.dismissedUpdateVersion)
         })
         root.put("expenses", JSONArray(dao.expensesOnce().map { e ->
             JSONObject().apply {
@@ -402,10 +416,12 @@ class SmartSavingsRepository(
                 streak = s.optInt("streak", current.streak),
                 lastExpenseDate = s.optLong("lastExpenseDate", current.lastExpenseDate),
                 totalPoints = s.optInt("totalPoints", current.totalPoints),
-                unlockedBadges = s.optString("unlockedBadges", current.unlockedBadges)
+                unlockedBadges = s.optString("unlockedBadges", current.unlockedBadges),
+                lastUpdateCheckAt = s.optLong("lastUpdateCheckAt", current.lastUpdateCheckAt),
+                dismissedUpdateVersion = s.optString("dismissedUpdateVersion", current.dismissedUpdateVersion)
             ))
         }
-        dao.clearExpenses(); dao.clearIncomeSources(); dao.clearBudgets(); dao.clearRecurringExpenses(); dao.clearDebts()
+        dao.clearExpenses(); dao.clearIncomeSources(); dao.clearBudgets(); dao.clearRecurringExpenses(); dao.clearDebts(); dao.clearPurchaseGoals()
         root.optJSONArray("expenses")?.forEachObject { o ->
             dao.insertExpense(ExpenseEntity(
                 amount = o.optDouble("amount", 0.0),
@@ -445,6 +461,19 @@ class SmartSavingsRepository(
                 paidAmount = o.optDouble("paidAmount", 0.0),
                 interestRate = o.optDouble("interestRate", 0.0),
                 reminderEnabled = o.optBoolean("reminderEnabled", true),
+                updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
+            ))
+        }
+        root.optJSONArray("purchaseGoals")?.forEachObject { o ->
+            dao.upsertPurchaseGoal(PurchaseGoalEntity(
+                name = o.optString("name", ""),
+                targetAmount = o.optDouble("targetAmount", 0.0),
+                savedAmount = o.optDouble("savedAmount", 0.0),
+                targetDate = if (o.isNull("targetDate")) null else o.optLong("targetDate"),
+                note = o.optString("note", ""),
+                productUrl = o.optString("productUrl", ""),
+                purchased = o.optBoolean("purchased", false),
+                createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                 updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
             ))
         }

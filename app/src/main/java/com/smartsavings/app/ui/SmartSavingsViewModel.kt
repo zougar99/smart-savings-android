@@ -8,6 +8,7 @@ import com.smartsavings.app.data.CategoryBudgetEntity
 import com.smartsavings.app.data.DebtEntity
 import com.smartsavings.app.data.ExpenseEntity
 import com.smartsavings.app.data.IncomeSourceEntity
+import com.smartsavings.app.data.PurchaseGoalEntity
 import com.smartsavings.app.data.RecurringExpenseEntity
 import com.smartsavings.app.data.SmartSavingsRepository
 import com.smartsavings.app.sync.DriveFile
@@ -24,8 +25,15 @@ import com.smartsavings.app.util.FinanceTools
 import com.smartsavings.app.util.HealthScore
 import com.smartsavings.app.util.MoneyFormatter
 import com.smartsavings.app.util.SmsParser
+import com.smartsavings.app.update.GitHubReleaseInfo
+import com.smartsavings.app.update.GitHubUpdateChecker
+import com.smartsavings.app.update.UpdateCheckResult
+import com.smartsavings.app.update.UpdateInstaller
+import com.smartsavings.app.update.UpdateNotifications
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -43,8 +51,12 @@ class SmartSavingsViewModel(
     val debts = repo.observeDebts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val debtSummary = debts.map { DebtMath.summarize(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DebtMath.DebtSummary())
+    val purchaseGoals = repo.observePurchaseGoals().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val settings = repo.observeSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val syncState = repo.observeSyncState().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _updateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
+    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
     val dashboard = repo.observeDashboard().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.smartsavings.app.data.DashboardSummary())
     val insights = combine(dashboard, debts, expenses) { summary, debtList, expenseList ->
         InsightEngine.generate(summary, DebtMath.summarize(debtList), debtList, expenseList)
@@ -163,6 +175,88 @@ class SmartSavingsViewModel(
     }
 
     fun deleteDebt(debt: DebtEntity) = viewModelScope.launch { repo.deleteDebt(debt) }
+
+    // Purchase goals -----------------------------------------------
+    fun savePurchaseGoal(
+        existing: PurchaseGoalEntity?,
+        name: String,
+        targetAmount: Double,
+        savedAmount: Double,
+        targetDate: Long?,
+        note: String,
+        productUrl: String
+    ) = viewModelScope.launch {
+        val cleanName = name.trim()
+        if (cleanName.isBlank() || targetAmount <= 0.0) return@launch
+        val goal = existing?.copy(
+            name = cleanName,
+            targetAmount = targetAmount,
+            savedAmount = savedAmount.coerceIn(0.0, targetAmount),
+            targetDate = targetDate,
+            note = note.trim(),
+            productUrl = productUrl.trim(),
+            purchased = savedAmount >= targetAmount || existing.purchased,
+            updatedAt = System.currentTimeMillis()
+        ) ?: PurchaseGoalEntity(
+            name = cleanName,
+            targetAmount = targetAmount,
+            savedAmount = savedAmount.coerceIn(0.0, targetAmount),
+            targetDate = targetDate,
+            note = note.trim(),
+            productUrl = productUrl.trim(),
+            purchased = savedAmount >= targetAmount
+        )
+        repo.upsertPurchaseGoal(goal)
+    }
+
+    fun addPurchaseGoalSaving(goal: PurchaseGoalEntity, amount: Double) = viewModelScope.launch {
+        if (amount <= 0.0) return@launch
+        val newSaved = (goal.savedAmount + amount).coerceAtMost(goal.targetAmount)
+        repo.upsertPurchaseGoal(goal.copy(savedAmount = newSaved, purchased = newSaved >= goal.targetAmount, updatedAt = System.currentTimeMillis()))
+    }
+
+    fun setPurchaseGoalPurchased(goal: PurchaseGoalEntity, purchased: Boolean) = viewModelScope.launch {
+        repo.upsertPurchaseGoal(
+            goal.copy(
+                purchased = purchased,
+                savedAmount = if (purchased) goal.targetAmount else goal.savedAmount,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    fun deletePurchaseGoal(goal: PurchaseGoalEntity) = viewModelScope.launch { repo.deletePurchaseGoal(goal) }
+
+    // GitHub update ------------------------------------------------
+    fun checkForUpdate(manual: Boolean = false) = viewModelScope.launch {
+        val ctx = container?.context ?: return@launch
+        _updateState.value = UpdateUiState.Checking
+        repo.updateSettings { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
+        when (val result = GitHubUpdateChecker.check(ctx)) {
+            is UpdateCheckResult.UpToDate -> _updateState.value = UpdateUiState.UpToDate(result.currentVersion)
+            is UpdateCheckResult.Error -> _updateState.value = UpdateUiState.Error(result.message)
+            is UpdateCheckResult.UpdateAvailable -> {
+                val dismissed = settings.value?.dismissedUpdateVersion
+                if (!manual && dismissed == result.release.versionName) {
+                    _updateState.value = UpdateUiState.UpToDate(GitHubUpdateChecker.currentVersionName(ctx))
+                } else {
+                    _updateState.value = UpdateUiState.Available(result.release)
+                    UpdateNotifications.notifyAvailable(ctx, result.release)
+                }
+            }
+        }
+    }
+
+    fun downloadUpdate(release: GitHubReleaseInfo): Boolean {
+        val ctx = container?.context ?: return false
+        return UpdateInstaller.startDownload(ctx, release) != null
+    }
+
+    fun dismissUpdate(version: String) = viewModelScope.launch {
+        repo.updateSettings { it.copy(dismissedUpdateVersion = version) }
+        val ctx = container?.context ?: return@launch
+        _updateState.value = UpdateUiState.UpToDate(GitHubUpdateChecker.currentVersionName(ctx))
+    }
 
     fun splitBill(total: Double, people: List<String>, type: String = "owed_to_me", note: String = "Split bill") = viewModelScope.launch {
         val clean = people.map { it.trim() }.filter { it.isNotBlank() }
@@ -359,4 +453,12 @@ class SmartSavingsViewModel(
                     SmartSavingsViewModel(repo, container) as T
             }
     }
+}
+
+sealed class UpdateUiState {
+    data object Idle : UpdateUiState()
+    data object Checking : UpdateUiState()
+    data class Available(val release: GitHubReleaseInfo) : UpdateUiState()
+    data class UpToDate(val currentVersion: String) : UpdateUiState()
+    data class Error(val message: String) : UpdateUiState()
 }

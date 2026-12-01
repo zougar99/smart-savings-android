@@ -32,10 +32,10 @@
 
 ## ⚠️ Google Drive
 
-- Enable **Google Drive API**.
-- OAuth consent screen + Android OAuth client (`com.smartsavings.app`) + SHA-1.
-- Client ID: `320308293729-1ko4emmi0gvs7vl8856tvbsfdcpb2nd3.apps.googleusercontent.com`
-- API Key: `AIzaSyBySbPcRyVkAHMdqr4p6ljHHXt_r9ryiII`
+- Enable **Google Drive API** in your Google Cloud project.
+- Configure OAuth consent screen + Android OAuth client (`com.smartsavings.app`) with your app signing SHA-1.
+- Add required scopes (Drive app data / Sheets if used).
+- Keep OAuth client secrets/keys out of the repository; configure them locally in your environment/Google Cloud project.
 
 ## 📦 Releases
 
