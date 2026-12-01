@@ -61,31 +61,3 @@ Current version: **v1.0.5** (Google Sheets integration added).
 26. **Challenges + rewards**.
 27. **Biometric + PIN enforcement**.
 28. **Dark/Light + custom themes**.
-
-## 🚀 Recommended next — prioritized after code review
-
-Many items below already exist in some form (safe-to-spend, emergency fund estimate, net worth, goal plan, subscriptions, rollovers, reports, CSV export). Improve those existing flows before creating duplicates.
-
-### Reliability / trust (do these before new features)
-- [ ] Atomic, validated backup import/restore (failures must leave the current database untouched).
-- [ ] Reversible round-up savings tied to the original expense; editing/deleting an expense reverses or recalculates the round-up.
-- [ ] Calendar-correct monthly recurring dates, with idempotency and tests for month-end/leap years.
-- [ ] Add unit tests for financial formulas, dates, SMS parsing, import/export, and sync conflict cases.
-- [ ] Remove credentials from docs; restrict/rotate previously exposed keys. Review Android backup policy and sensitive SMS permission disclosure.
-- [ ] Make money calculations use a fixed-precision representation and document rounding rules before changing the schema.
-
-### Product ideas that add user value
-- [ ] Multiple named savings goals (emergency fund, travel, purchase), each with target, deadline and progress.
-- [ ] Cash-flow calendar combining expected income, recurring bills, debt due dates and upcoming known expenses.
-- [ ] CSV import with column mapping, preview, duplicate detection and undo; later consider OFX/QIF if user demand warrants it.
-- [ ] Transaction editing, safe undo, date/category/source filters and optional receipt attachment.
-- [ ] Reconciliation: compare the user's manually entered wallet/bank balance against recorded transactions and explain the difference.
-- [ ] Multi-currency display and conversion with dated rate/source; never rewrite historical transaction amounts silently.
-- [ ] Fully localized Arabic RTL / French experience, including Moroccan categories and irregular income schedules.
-- [ ] Shared household budgets as explicit opt-in, with per-person access controls and no automatic sharing of debt/private notes.
-- [ ] Explainable anomaly/subscription alerts with “correct / not correct” feedback and adjustable thresholds.
-
-### Product guardrails
-- Keep SMS import opt-in, minimize permissions and retain no message text longer than needed to parse it.
-- Treat forecasts and recommendations as estimates; show assumptions and let the user edit them.
-- Avoid AI chat or financial advice claims until calculations, privacy, citations to the user's own records and error handling are proven.
