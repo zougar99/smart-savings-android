@@ -1,6 +1,7 @@
 package com.smartsavings.app.data
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.smartsavings.app.notifications.NotificationHelper
 import com.smartsavings.app.util.DateUtils
 import com.smartsavings.app.util.DebtMath
@@ -380,7 +381,17 @@ class SmartSavingsRepository(
 
     /** Replaces all local data with the payload. Used by manual import and by sync pull. */
     suspend fun importJson(raw: String) {
+        // Validate the JSON envelope before touching user data, then replace all tables atomically.
         val root = JSONObject(raw)
+        require(root.optJSONArray("expenses") != null) {
+            "Fichier de sauvegarde Smart Savings invalide: liste des dépenses manquante."
+        }
+        SmartSavingsDatabase.get(context).withTransaction {
+            importJsonValidated(root)
+        }
+    }
+
+    private suspend fun importJsonValidated(root: JSONObject) {
         val s = root.optJSONObject("settings")
         if (s != null) {
             val current = settingsOnce()
