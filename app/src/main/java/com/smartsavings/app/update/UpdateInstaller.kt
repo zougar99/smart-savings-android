@@ -134,6 +134,15 @@ object UpdateInstaller {
 
     fun installApk(context: Context, file: File): Boolean {
         if (!file.exists()) return false
+        // startActivity must run on the main thread.
+        val appContext = context.applicationContext
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            launchInstaller(appContext, file)
+        }
+        return true
+    }
+
+    private fun launchInstaller(context: Context, file: File): Boolean {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
