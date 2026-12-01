@@ -23,7 +23,10 @@ object DriveAuth {
     const val HISTORY_PREFIX = "smart-savings-history-"
     const val CONFLICT_PREFIX = "smart-savings-conflict-"
 
-    private val scopes = listOf(Scope(DRIVE_APPDATA_SCOPE), Scope(SheetsSync.SHEETS_SCOPE))
+    // Keep Drive authorization independent from Sheets. Requesting the broad Sheets
+    // scope here can block Drive backup when Sheets is disabled or its consent is
+    // not configured, even though Drive only needs the appData scope.
+    private val scopes = listOf(Scope(DRIVE_APPDATA_SCOPE))
 
     /** Starts (or silently continues) the Drive authorization flow. */
     fun authorize(context: Context): Task<AuthorizationResult> =
