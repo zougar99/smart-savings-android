@@ -28,6 +28,7 @@
     <string name="persona">النوع</string>
     <string name="goal_adjust">الهدف: عدّل الميزانية</string>
     <string name="goal_plan">الهدف: %1$s/شهر · ~%2$d شهر</string>
+    <string name="rescue_plan_needed">مطلوب خطة إنقاذ: %1$s إضافية للوصول إلى الهدف.</string>
     <string name="subscriptions_detected">اشتراكات مكتاشفة: %1$s</string>
     <string name="rollover">الباقي: %1$s</string>
     <string name="smart_tips">نصائح ذكية</string>

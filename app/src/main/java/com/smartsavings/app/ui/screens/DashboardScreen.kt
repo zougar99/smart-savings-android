@@ -49,6 +49,7 @@ import com.smartsavings.app.ui.components.SectionCard
 import com.smartsavings.app.ui.components.StatPill
 import com.smartsavings.app.ui.components.categoryColor
 import com.smartsavings.app.ui.components.categoryIcon
+import com.smartsavings.app.util.FinanceTools
 import com.smartsavings.app.util.HealthScore
 import com.smartsavings.app.util.Insight
 import com.smartsavings.app.util.MoneyFormatter
@@ -178,6 +179,14 @@ fun DashboardScreen(
                 Spacer(Modifier.height(8.dp))
                 val goalText = if (goalPlan.monthsToGoal == Int.MAX_VALUE) stringResource(R.string.goal_adjust) else stringResource(R.string.goal_plan, MoneyFormatter.compact(goalPlan.monthlyNeeded, currency), goalPlan.monthsToGoal)
                 Text(goalText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val rescuePlanNow = FinanceTools.rescuePlan(summary.savingsGoal, summary.savingsCurrent, summary.monthIncome, summary.monthExpenses, safe.daysLeft)
+                if (!rescuePlanNow.onTrack) {
+                    Text(
+                        stringResource(R.string.rescue_plan_needed, MoneyFormatter.format(rescuePlanNow.deficit, currency)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 if (subscriptions.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text(stringResource(R.string.subscriptions_detected, subscriptions.joinToString { it.name }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

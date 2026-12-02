@@ -121,6 +121,18 @@ object InsightEngine {
             )
         }
 
+        if (summary.savingsGoal > 0) {
+            val safeNow = FinanceTools.safeToSpend(summary.monthIncome, summary.monthExpenses)
+            val rescue = FinanceTools.rescuePlan(summary.savingsGoal, summary.savingsCurrent, summary.monthIncome, summary.monthExpenses, safeNow.daysLeft)
+            if (!rescue.onTrack) {
+                out += Insight(
+                    "Plan de sauvetage fin de mois",
+                    "Objectif de ${MoneyFormatter.format(rescue.goal)} pas atteint : il faut économiser ~${MoneyFormatter.format(rescue.requiredDailySave)}/jour (déficit ~${MoneyFormatter.format(rescue.deficit)}). Réduire dépenses ou augmenter l'épargne.",
+                    "🛟", "warn"
+                )
+            }
+        }
+
         if (summary.streak >= 3) {
             out += Insight("Série en cours", "${summary.streak} jours d'affilée avec une dépense notée.", "🔥", "good")
         }

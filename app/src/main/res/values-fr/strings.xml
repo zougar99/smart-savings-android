@@ -28,6 +28,7 @@
     <string name="persona">Profil</string>
     <string name="goal_adjust">Objectif : ajuster le budget</string>
     <string name="goal_plan">Objectif : %1$s/mois ≈ ~%2$d mois</string>
+    <string name="rescue_plan_needed">Plan de sauvetage nécessaire : %1$s supplémentaire pour atteindre un objectif.</string>
     <string name="subscriptions_detected">Abonnements détectés : %1$s</string>
     <string name="rollover">Rollover : %1$s</string>
     <string name="smart_tips">Conseils intelligents</string>

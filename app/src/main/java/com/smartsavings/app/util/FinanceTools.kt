@@ -152,6 +152,54 @@ object FinanceTools {
     fun scenarioExpense(monthIncome: Double, monthExpenses: Double, extraExpense: Double): Double =
         (monthIncome - monthExpenses - extraExpense)
 
+    data class RescuePlan(
+        val onTrack: Boolean,
+        val daysLeft: Int,
+        val goal: Double,
+        val saved: Double,
+        val requiredDailySave: Double,
+        val capacityDaily: Double,
+        val deficit: Double
+    )
+
+    /**
+     * End-of-month rescue plan: how much must still be saved (per day) to hit the
+     * savings goal by the end of the month, and how much room is left in the budget.
+     * When `onTrack` is false the app should surface an automatic corrective suggestion.
+     */
+    fun rescuePlan(
+        goal: Double,
+        saved: Double,
+        monthIncome: Double,
+        monthExpenses: Double,
+        daysLeft: Int
+    ): RescuePlan {
+        val safeDays = daysLeft.coerceAtLeast(1)
+        val remaining = (goal - saved).coerceAtLeast(0.0)
+        val capacityDaily = ((monthIncome - monthExpenses).coerceAtLeast(0.0)) / safeDays
+        val requiredDailySave = if (remaining > 0.0) remaining / safeDays else 0.0
+        return RescuePlan(
+            onTrack = remaining <= 0.0 || requiredDailySave <= capacityDaily,
+            daysLeft = daysLeft,
+            goal = goal,
+            saved = saved,
+            requiredDailySave = requiredDailySave,
+            capacityDaily = capacityDaily,
+            deficit = (requiredDailySave - capacityDaily).coerceAtLeast(0.0)
+        )
+    }
+
+    /**
+     * Cash runway: how many days the current savings balance can cover at the
+     * current average daily burn before cash runs out.
+     */
+    fun cashRunway(savingsCurrent: Double, monthExpenses: Double, daysInMonth: Int): Int {
+        if (savingsCurrent <= 0.0) return 0
+        val avgDaily = monthExpenses / daysInMonth.coerceAtLeast(1)
+        if (avgDaily <= 0.0) return Int.MAX_VALUE
+        return (savingsCurrent / avgDaily).toInt().coerceAtLeast(0)
+    }
+
     private fun normalizeName(raw: String): String =
         raw.trim().lowercase().replace(Regex("\\s+"), " ").take(32).ifBlank { "abonnement" }
 }

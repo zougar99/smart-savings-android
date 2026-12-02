@@ -30,6 +30,7 @@
     <string name="persona">Persona</string>
     <string name="goal_adjust">Goal: adjust budget</string>
     <string name="goal_plan">Goal: %1$s/mo · ~%2$d months</string>
+    <string name="rescue_plan_needed">Rescue plan needed: %1$s extra to reach the goal.</string>
     <string name="subscriptions_detected">Detected subscriptions: %1$s</string>
     <string name="rollover">Rollover: %1$s</string>
     <string name="smart_tips">Smart tips</string>

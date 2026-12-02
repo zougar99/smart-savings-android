@@ -29,6 +29,7 @@ import com.smartsavings.app.R
 import com.smartsavings.app.ui.SmartSavingsViewModel
 import com.smartsavings.app.ui.components.SectionCard
 import com.smartsavings.app.util.DebtMath
+import com.smartsavings.app.util.FinanceTools
 import com.smartsavings.app.util.Gamification
 import com.smartsavings.app.util.MoneyFormatter
 
@@ -65,6 +66,10 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                 val goal = if (goalPlan.monthsToGoal == Int.MAX_VALUE) "ajuster budget" else "${MoneyFormatter.format(goalPlan.monthlyNeeded, currency)}/mois · ~${goalPlan.monthsToGoal} mois"
                 Text("Objectif: $goal")
                 Text("Persona: $persona")
+                val rescuePlanNow = FinanceTools.rescuePlan(dashboard.savingsGoal, dashboard.savingsCurrent, dashboard.monthIncome, dashboard.monthExpenses, safe.daysLeft)
+                if (!rescuePlanNow.onTrack) {
+                    Text(stringResource(R.string.rescue_plan_needed, MoneyFormatter.format(rescuePlanNow.deficit, currency)))
+                }
             }
         }
         item { SectionCard(stringResource(R.string.insights_title)) { Text(stringResource(R.string.insights_desc)) } }
