@@ -33,8 +33,8 @@ android {
         applicationId = "com.smartsavings.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "1.2.0"
+        versionCode = 15
+        versionName = "1.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Optional: only needed if you later add a backend that refreshes tokens offline.
         buildConfigField("String", "DRIVE_WEB_CLIENT_ID", "\"${providers.gradleProperty("driveWebClientId").orElse("").get()}\"")
