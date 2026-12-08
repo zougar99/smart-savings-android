@@ -49,3 +49,4 @@ The app requests Drive app-data access only for Drive backup. A 401 usually mean
 - v1.0.2 — Cash-Flow Forecast.
 - v1.0.3 — MAD Anomaly Alerts.
 - v1.0.4 — Adaptive Budgets (50/30/20).
+- v1.1.3 — Backup and PIN hardening, calendar-correct recurring expenses, spending trends, and Premium palette.
