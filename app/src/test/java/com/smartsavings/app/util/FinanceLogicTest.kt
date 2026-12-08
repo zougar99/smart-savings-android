@@ -2,6 +2,7 @@ package com.smartsavings.app.util
 
 import com.smartsavings.app.data.DebtEntity
 import com.smartsavings.app.data.IncomeSourceEntity
+import com.smartsavings.app.data.ExpenseEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,6 +23,30 @@ class FinanceLogicTest {
         assertEquals(0.75f, DebtMath.progress(debt), 0.001f)
         assertNull(DebtMath.installmentPlan(debt.copy(interestRate = 24.0), 10.0))
         assertTrue(DebtMath.installmentPlan(debt, 250.0)!!.months > 0)
+    }
+
+    @Test
+    fun categoryTrendComparesSameElapsedDays() {
+        val zone = java.time.ZoneId.systemDefault()
+        fun at(day: java.time.LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val now = at(java.time.LocalDate.of(2025, 3, 15))
+        val rows = listOf(
+            ExpenseEntity(amount = 100.0, category = "Food", date = at(java.time.LocalDate.of(2025, 2, 10))),
+            ExpenseEntity(amount = 150.0, category = "Food", date = at(java.time.LocalDate.of(2025, 3, 10)))
+        )
+        val trend = FinanceTools.categoryTrends(rows, now).single()
+        assertEquals(50.0, trend.change, 0.0)
+        assertEquals(50.0, trend.changePercent!!, 0.0)
+    }
+
+    @Test
+    fun monthlyRecurringDatesStayAnchoredAtMonthEnd() {
+        val zone = java.time.ZoneId.of("UTC")
+        val start = java.time.LocalDate.of(2024, 1, 31).atStartOfDay(zone).toInstant().toEpochMilli()
+        val february = RecurringSchedule.nextAfter(start, "Monthly", start)
+        val march = RecurringSchedule.nextAfter(february, "Monthly", start)
+        assertEquals(java.time.LocalDate.of(2024, 2, 29), java.time.Instant.ofEpochMilli(february).atZone(zone).toLocalDate())
+        assertEquals(java.time.LocalDate.of(2024, 3, 31), java.time.Instant.ofEpochMilli(march).atZone(zone).toLocalDate())
     }
 
     @Test

@@ -34,15 +34,11 @@ object CashflowForecast {
         }
         for (item in recurring) {
             var cursor = item.lastGeneratedDate ?: item.startDate
-            val step = when (item.frequency.lowercase()) {
-                "daily", "journalier" -> DAY_MS
-                "weekly", "hebdomadaire" -> 604_800_000L
-                "every 15 days", "biweekly", "quinzaine" -> 1_296_000_000L
-                else -> 2_592_000_000L
-            }
             var guard = 0
-            while (cursor + step <= horizonEnd && guard < 200) {
-                cursor += step
+            while (guard < 200) {
+                val next = RecurringSchedule.nextAfter(cursor, item.frequency, item.startDate)
+                if (next > horizonEnd) break
+                cursor = next
                 flowFor(DateUtils.dayStart(cursor)).expense += item.amount
                 guard++
             }

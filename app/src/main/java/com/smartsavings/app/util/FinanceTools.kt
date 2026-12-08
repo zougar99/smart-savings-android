@@ -53,6 +53,14 @@ object FinanceTools {
         val unspent: Double
     )
 
+    data class CategoryTrend(
+        val category: String,
+        val current: Double,
+        val previousComparable: Double,
+        val change: Double,
+        val changePercent: Double?
+    )
+
     fun safeToSpend(
         monthIncome: Double,
         monthExpenses: Double,
@@ -140,6 +148,37 @@ object FinanceTools {
             val unspent = (b.monthlyLimit - spent).coerceAtLeast(0.0)
             if (unspent > 0.0) BudgetRollover(b.category, unspent) else null
         }.sortedByDescending { it.unspent }
+    }
+
+    /** Compare this month with the same elapsed portion of the prior month (not full-month totals). */
+    fun categoryTrends(expenses: List<ExpenseEntity>, now: Long = System.currentTimeMillis()): List<CategoryTrend> {
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val currentMonth = YearMonth.from(today)
+        val previousMonth = currentMonth.minusMonths(1)
+        val comparableDay = today.dayOfMonth.coerceAtMost(previousMonth.lengthOfMonth())
+        val currentStart = currentMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val currentEnd = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val previousStart = previousMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val previousEnd = previousMonth.atDay(comparableDay).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val current = expenses.filter { it.date in currentStart until currentEnd }
+            .groupBy { it.category.trim() }
+            .mapValues { (_, rows) -> rows.sumOf { it.amount } }
+        val previous = expenses.filter { it.date in previousStart until previousEnd }
+            .groupBy { it.category.trim() }
+            .mapValues { (_, rows) -> rows.sumOf { it.amount } }
+        return (current.keys + previous.keys).distinct().map { category ->
+            val thisPeriod = current[category] ?: 0.0
+            val priorPeriod = previous[category] ?: 0.0
+            CategoryTrend(
+                category = category,
+                current = thisPeriod,
+                previousComparable = priorPeriod,
+                change = thisPeriod - priorPeriod,
+                changePercent = if (priorPeriod > 0.0) (thisPeriod - priorPeriod) / priorPeriod * 100.0 else null
+            )
+        }.filter { it.current > 0.0 || it.previousComparable > 0.0 }
+            .sortedByDescending { abs(it.change) }
     }
 
     fun scenarioSave(savingsCurrent: Double, savingsGoal: Double, monthlySave: Double): Int {

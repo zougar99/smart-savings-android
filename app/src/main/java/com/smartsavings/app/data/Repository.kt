@@ -238,15 +238,11 @@ class SmartSavingsRepository(
         var created = 0
         for (item in dao.recurringOnce()) {
             var cursor = item.lastGeneratedDate ?: item.startDate
-            val step = when (item.frequency.lowercase()) {
-                "daily", "journalier" -> 86_400_000L
-                "weekly", "hebdomadaire" -> 604_800_000L
-                "every 15 days", "biweekly", "quinzaine" -> 1_296_000_000L
-                else -> 2_592_000_000L // ~30 days
-            }
             var guard = 0
-            while (cursor + step <= now && guard < 120) {
-                cursor += step
+            while (guard < 120) {
+                val next = com.smartsavings.app.util.RecurringSchedule.nextAfter(cursor, item.frequency, item.startDate)
+                if (next > now) break
+                cursor = next
                 dao.insertExpense(
                     ExpenseEntity(
                         amount = item.amount,

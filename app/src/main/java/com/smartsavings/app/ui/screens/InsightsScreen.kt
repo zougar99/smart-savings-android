@@ -31,6 +31,7 @@ import com.smartsavings.app.ui.components.SectionCard
 import com.smartsavings.app.util.DebtMath
 import com.smartsavings.app.util.Gamification
 import com.smartsavings.app.util.MoneyFormatter
+import com.smartsavings.app.util.FinanceTools
 
 @Composable
 fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
@@ -68,6 +69,23 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             }
         }
         item { SectionCard(stringResource(R.string.insights_title)) { Text(stringResource(R.string.insights_desc)) } }
+        item {
+            val trends = remember(expenses) { FinanceTools.categoryTrends(expenses).take(5) }
+            if (trends.isNotEmpty()) {
+                SectionCard("Évolution des dépenses · période comparable") {
+                    Text("Comparaison du début du mois jusqu'à aujourd'hui avec les mêmes jours du mois précédent.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    trends.forEach { trend ->
+                        val direction = when {
+                            trend.change > 0.0 -> "↑"
+                            trend.change < 0.0 -> "↓"
+                            else -> "→"
+                        }
+                        val percent = trend.changePercent?.let { " (${if (it > 0) "+" else ""}${it.toInt()}%)" } ?: " (nouveau)"
+                        Text("$direction ${trend.category}: ${MoneyFormatter.format(trend.current, currency)}$percent", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
         items(insights) { i ->
             SectionCard {
                 Text("${i.icon} ${i.title}", fontWeight = FontWeight.SemiBold)
