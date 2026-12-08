@@ -1,4 +1,4 @@
-## Smart Savings v1.1.3
+## Smart Savings v1.2.2
 
 ### Improvements
 - Drive authorization requests only the Drive app-data permission, independently of Google Sheets.
