@@ -20,7 +20,8 @@ class FinanceLogicTest {
     fun debtRemainingAndInstallmentPlanAreBounded() {
         val debt = DebtEntity(person = "A", amount = 1_000.0, paidAmount = 250.0)
         assertEquals(750.0, DebtMath.remaining(debt), 0.0)
-        assertEquals(0.75f, DebtMath.progress(debt), 0.001f)
+        // progress is the portion already repaid, while remaining is the outstanding balance.
+        assertEquals(0.25f, DebtMath.progress(debt), 0.001f)
         assertNull(DebtMath.installmentPlan(debt.copy(interestRate = 24.0), 10.0))
         assertTrue(DebtMath.installmentPlan(debt, 250.0)!!.months > 0)
     }
