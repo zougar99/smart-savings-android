@@ -112,7 +112,9 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
     }
 
     val unlockBiometric: () -> Unit = {
-        if (activity == null) unlocked = true else {
+        if (activity == null) {
+            error = "Impossible d'ouvrir la fenêtre biométrique. Utilisez votre PIN."
+        } else {
             val prompt = BiometricPrompt(
                 activity,
                 ContextCompat.getMainExecutor(context),
@@ -154,7 +156,14 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
                     modifier = Modifier.fillMaxWidth()
                 )
                 Button(onClick = {
-                    if (SecureStore.verifyPin(context, pin)) { error = null; unlocked = true } else error = "PIN incorrect"
+                    if (SecureStore.verifyPin(context, pin)) {
+                        error = null
+                        unlocked = true
+                    } else {
+                        val waitMs = SecureStore.pinLockRemaining(context)
+                        error = if (waitMs > 0L) "Trop de tentatives. Réessayez dans ${((waitMs + 999) / 1000)} s." else "PIN incorrect"
+                    }
+                    pin = ""
                 }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text("Déverrouiller avec PIN") }
             }
             if (biometricAvailable) {

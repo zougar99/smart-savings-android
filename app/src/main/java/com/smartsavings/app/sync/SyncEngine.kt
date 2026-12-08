@@ -88,9 +88,25 @@ class SyncEngine(
 
     suspend fun recreateBackup(token: String): SyncOutcome {
         val existing = drive.findFile(token, DriveAuth.BACKUP_FILE_NAME)
-        if (existing != null) runCatching { drive.deleteFile(token, existing.id) }
-        repository.updateSyncState { it.copy(remoteFileId = null, dirty = true) }
-        return push(token, repository.syncState().revision + 1, null, "Sauvegarde recréée sur Google Drive.")
+        // Create first: never delete the only good cloud copy before a replacement exists.
+        repository.updateSyncState { it.copy(dirty = true) }
+        val outcome = push(
+            token = token,
+            revision = repository.syncState().revision + 1,
+            fileId = null,
+            message = "Nouvelle sauvegarde créée sur Google Drive."
+        )
+        val replacement = drive.findFile(token, DriveAuth.BACKUP_FILE_NAME)
+            ?: throw DriveException("La nouvelle sauvegarde a été envoyée mais reste introuvable dans Drive.")
+        val verified = repository.metaFromJson(unwrap(drive.download(token, replacement.id)))
+            ?: throw DriveException("La nouvelle sauvegarde n'a pas pu être vérifiée; l'ancienne copie est conservée.")
+        if (verified.revision != repository.syncState().revision) {
+            throw DriveException("La révision de la nouvelle sauvegarde ne correspond pas; ancienne copie conservée.")
+        }
+        if (existing != null && existing.id != replacement.id) {
+            runCatching { drive.deleteFile(token, existing.id) }
+        }
+        return outcome.copy(message = "Sauvegarde recréée et vérifiée sur Google Drive.")
     }
 
     suspend fun restore(token: String, file: DriveFile): SyncOutcome {

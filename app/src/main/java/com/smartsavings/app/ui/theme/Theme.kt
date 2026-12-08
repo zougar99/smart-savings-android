@@ -16,11 +16,11 @@ import androidx.compose.ui.unit.dp
 
 // Brand palette: deep indigo primary, emerald secondary, amber accent.
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF2B5CE6),
+    primary = Color(0xFF123B35),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCE4FF),
-    onPrimaryContainer = Color(0xFF0B2370),
-    secondary = Color(0xFF0E9F6E),
+    primaryContainer = Color(0xFFD5EAE4),
+    onPrimaryContainer = Color(0xFF082C27),
+    secondary = Color(0xFF0B8F68),
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFD3F5E7),
     onSecondaryContainer = Color(0xFF003D29),

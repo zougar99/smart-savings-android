@@ -67,12 +67,15 @@ Current version: **v1.0.5** (Google Sheets integration added).
 Many items below already exist in some form (safe-to-spend, emergency fund estimate, net worth, goal plan, subscriptions, rollovers, reports, CSV export). Improve those existing flows before creating duplicates.
 
 ### Reliability / trust (do these before new features)
-- [ ] Atomic, validated backup import/restore (failures must leave the current database untouched).
+- [x] Atomic, validated backup import/restore (failures must leave the current database untouched).
 - [ ] Reversible round-up savings tied to the original expense; editing/deleting an expense reverses or recalculates the round-up.
 - [ ] Calendar-correct monthly recurring dates, with idempotency and tests for month-end/leap years.
 - [ ] Add unit tests for financial formulas, dates, SMS parsing, import/export, and sync conflict cases.
-- [ ] Remove credentials from docs; restrict/rotate previously exposed keys. Review Android backup policy and sensitive SMS permission disclosure.
+- [x] Remove the API key from current README guidance; restrict/rotate any key previously committed. (Cloud-side rotation still requires the project owner.)
+- [ ] Review Android backup policy and sensitive SMS permission disclosure.
 - [ ] Make money calculations use a fixed-precision representation and document rounding rules before changing the schema.
+- [x] Upgrade PIN storage to salted PBKDF2 with progressive lockout; migrate legacy SHA-256 PIN on successful unlock.
+- [x] Recreate Drive backup only after a replacement has been uploaded and verified; keep the older file if verification fails.
 
 ### Product ideas that add user value
 - [ ] Multiple named savings goals (emergency fund, travel, purchase), each with target, deadline and progress.

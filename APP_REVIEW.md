@@ -77,3 +77,15 @@
 
 - هادي مراجعة للكود والـ configs المتاحة فقط، ماشي اختبار اختراق ولا تحقق من إعدادات Google Cloud / Play Console.
 - ما تبدلاتش ملفات التطبيق فهاد المراجعة؛ الملف هادا تقرير وخطة باش نختارو من بعد شنو يتنفذ.
+
+## Follow-up changes implemented on the active branch
+
+- Drive authorization now asks only for the Drive app-data scope, not the broad Sheets scope.
+- Backup import validates its envelope and replaces Room data inside a transaction.
+- Recreate-backup now uploads and verifies a replacement before attempting to remove the previous file.
+- PIN storage now uses per-PIN salt + PBKDF2-HMAC-SHA256, upgrades older SHA-256 PIN hashes after a valid unlock, and applies progressively longer lockouts after repeated failures.
+- Biometric unlock no longer treats a missing Activity as a successful authentication; the PIN remains the fallback.
+- Added a GitHub Actions Android CI workflow (JDK 17, unit tests, debug APK artifact), plus initial unit tests for salary, debt, and anomaly calculations.
+- Updated the default light brand palette towards a restrained emerald/navy premium fintech look.
+
+Still outstanding: Room migration strategy must be designed against real historical schema files before removing destructive fallback; no schema export or migration test fixtures are currently present. Currency precision migration, recurring-date correctness, broader two-device sync tests, and full UI redesign are also not complete. Build/test execution in this workspace remains unverified because no Java runtime/Android SDK is installed.
