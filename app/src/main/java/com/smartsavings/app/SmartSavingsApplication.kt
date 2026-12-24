@@ -8,6 +8,8 @@ import com.smartsavings.app.notifications.ReminderWorker
 import com.smartsavings.app.sync.DriveService
 import com.smartsavings.app.sync.SyncEngine
 import com.smartsavings.app.sync.SyncWorker
+import com.smartsavings.app.util.AppStrings
+import com.smartsavings.app.util.CrashLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -26,8 +28,10 @@ class SmartSavingsApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
+        AppStrings.initialize { id -> getString(id) }
         container = AppContainer(this)
-        NotificationHelper.ensureChannel(this)
+        runCatching { NotificationHelper.ensureChannel(this) }
         CoroutineScope(Dispatchers.IO).launch {
             runCatching { container.repository.processRecurringExpenses() }
             val settings = container.repository.observeSettings().first()

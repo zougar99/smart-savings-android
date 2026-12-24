@@ -1,6 +1,6 @@
 # Smart Savings Android — Ideas & Roadmap
 
-Current version: **v1.0.5** (Google Sheets integration added).
+Current version: **v1.3.0** (reliability pass, planning features, full EN/FR/AR localization).
 
 ## ✅ Already implemented
 
@@ -68,23 +68,23 @@ Many items below already exist in some form (safe-to-spend, emergency fund estim
 
 ### Reliability / trust (do these before new features)
 - [x] Atomic, validated backup import/restore (failures must leave the current database untouched).
-- [ ] Reversible round-up savings tied to the original expense; editing/deleting an expense reverses or recalculates the round-up.
-- [ ] Calendar-correct monthly recurring dates, with idempotency and tests for month-end/leap years.
-- [ ] Add unit tests for financial formulas, dates, SMS parsing, import/export, and sync conflict cases.
+- [x] Reversible round-up savings tied to the original expense; editing/deleting an expense reverses or recalculates the round-up.
+- [x] Calendar-correct monthly recurring dates, with idempotency and tests for month-end/leap years.
+- [x] Add unit tests for financial formulas, dates, SMS parsing, backup validation and CSV import.
 - [x] Remove the API key from current README guidance; restrict/rotate any key previously committed. (Cloud-side rotation still requires the project owner.)
-- [ ] Review Android backup policy and sensitive SMS permission disclosure.
+- [x] Review Android backup policy and sensitive SMS permission disclosure.
 - [ ] Make money calculations use a fixed-precision representation and document rounding rules before changing the schema.
 - [x] Upgrade PIN storage to salted PBKDF2 with progressive lockout; migrate legacy SHA-256 PIN on successful unlock.
 - [x] Recreate Drive backup only after a replacement has been uploaded and verified; keep the older file if verification fails.
 
 ### Product ideas that add user value
-- [ ] Multiple named savings goals (emergency fund, travel, purchase), each with target, deadline and progress.
-- [ ] Cash-flow calendar combining expected income, recurring bills, debt due dates and upcoming known expenses.
-- [ ] CSV import with column mapping, preview, duplicate detection and undo; later consider OFX/QIF if user demand warrants it.
-- [ ] Transaction editing, safe undo, date/category/source filters and optional receipt attachment.
-- [ ] Reconciliation: compare the user's manually entered wallet/bank balance against recorded transactions and explain the difference.
+- [x] Multiple named savings goals (emergency fund, travel, purchase), each with target, deadline and progress.
+- [x] Cash-flow calendar combining expected income, recurring bills, debt due dates and upcoming known expenses.
+- [x] CSV import with column mapping, preview, duplicate detection and undo; later consider OFX/QIF if user demand warrants it.
+- [x] Transaction editing, safe undo, date/category/source filters (receipt attachment still pending).
+- [x] Reconciliation: compare the user's manually entered wallet/bank balance against recorded transactions and explain the difference.
 - [ ] Multi-currency display and conversion with dated rate/source; never rewrite historical transaction amounts silently.
-- [ ] Fully localized Arabic RTL / French experience, including Moroccan categories and irregular income schedules.
+- [x] Fully localized English / Français / العربية RTL UI chrome (Moroccan categories & irregular income schedules still pending).
 - [ ] Shared household budgets as explicit opt-in, with per-person access controls and no automatic sharing of debt/private notes.
 - [ ] Explainable anomaly/subscription alerts with “correct / not correct” feedback and adjustable thresholds.
 
@@ -92,3 +92,10 @@ Many items below already exist in some form (safe-to-spend, emergency fund estim
 - Keep SMS import opt-in, minimize permissions and retain no message text longer than needed to parse it.
 - Treat forecasts and recommendations as estimates; show assumptions and let the user edit them.
 - Avoid AI chat or financial advice claims until calculations, privacy, citations to the user's own records and error handling are proven.
+
+## v1.3.0 implementation notes
+
+- Room schema export is configured (`app/schemas`, emitted at build time) and v2 → v3 uses an additive migration (no destructive fallback).
+- Money calculations are rounded through `Money` (BigDecimal HALF_UP, 2 decimals); storage remains `Double` for backwards compatibility with existing backups. Migrating columns to integer minor units (centimes) is still a future schema change.
+- Named goals are envelopes funded from the global savings pool so net worth and health score never double-count.
+- Automated GitHub Actions CI runs `:app:testDebugUnitTest` and `:app:assembleDebug`; local builds require JDK 17 + Android SDK 36.

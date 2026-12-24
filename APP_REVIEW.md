@@ -89,3 +89,15 @@
 - Updated the default light brand palette towards a restrained emerald/navy premium fintech look.
 
 Still outstanding: Room migration strategy must be designed against real historical schema files before removing destructive fallback; no schema export or migration test fixtures are currently present. Currency precision migration, recurring-date correctness, broader two-device sync tests, and full UI redesign are also not complete. Build/test execution in this workspace remains unverified because no Java runtime/Android SDK is installed.
+
+## v1.3.0 progress on the review
+
+- Reversible round-up ledger (`round_ups` table, unique per expense) with reversal on delete/edit/toggle and a real v2 → v3 Room migration; `exportSchema` enabled.
+- Fixed-precision `Money` helper used across balances, forecasts, round-ups and import/export, with documented rounding rules (2 decimals, HALF_UP). A schema move to Long minor units remains future work.
+- `BackupValidator` checks the entire JSON envelope (finite amounts, bounds, versions, row caps) before an atomic Room transaction replaces data.
+- `allowBackup="false"` plus `data_extraction_rules` / `backup_rules` exclude financial data from system backup; SMS auto-import is opt-in behind an in-app disclosure dialog.
+- Projected month-end value relabeled as a spending estimate, not a bank balance.
+- Calendar-correct recurring occurrences with deduplication by (date, note, amount) and anchor-time preservation.
+- Added unit tests covering money, round-up ledger, recurrence, forecast, backup validation, CSV import, health score, salary, safe-to-spend and SMS parsing.
+- Added cash-flow calendar, named savings goals, transaction editing/undo, reconciliation, CSV import preview and EN/FR/AR RTL UI localization.
+- Note: CI job execution on GitHub Actions could not be verified from the sandbox (runner infrastructure returned no steps), so build/test verification should be repeated on a machine with JDK 17 + Android SDK 36.

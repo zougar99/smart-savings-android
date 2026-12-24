@@ -7,10 +7,16 @@
 ## ✨ Features
 
 - 📊 Dashboard (solde الشهر، moyenne اليوم، projection، streak).
+- 🗓️ Cash-flow calendar (expected income, recurring bills, debt due dates, recorded expenses).
+- 🎯 Multiple named savings goals (envelopes funded from the savings pool, deadline & monthly plan).
+- 🧾 Transactions screen (filters by period/category/source, edit, delete + undo, balance reconciliation).
+- 📥 CSV import with delimiter detection, column mapping, preview, duplicate skipping and undo.
 - 💯 Financial Health Score (0–100): الادخار، الديون، الميزانية، هدف، التنظيم.
 - 📈 Cash-Flow Forecast — توقع إنفاق 30 يوم (فعلاً + قيود متكررة).
 - 🚨 Anomaly Alerts — كشف إنفاق غريب بالـ Median / MAD.
-- 🎯 Adaptive Budgets — قاعدة 50/30/20.
+- 🎯 Editable 50/30/20 Budget Planner — sliders keep shares at 100% and apply them to category budgets.
+- 🚀 First-run onboarding with privacy disclosure and EN/FR/AR(Darija) language choice.
+- 🌍 Full EN / FR / AR(Darija) localization (532 strings per locale, RTL-ready), including insights, health score, badges, notifications, sync status and widget.
 - 👛 Wallet / Crédits / Insights / Settings.
 - 📷 OCR (ML Kit on-device) — إيصال.
 - 💬 SMS bank auto-import (manuel + receiver).
@@ -28,7 +34,14 @@
 
 - Releases: <https://github.com/zougar99/smart-savings-android/releases>
 - Latest APK: <https://github.com/zougar99/smart-savings-android/releases/latest>
-- Direct: <https://github.com/zougar99/smart-savings-android/releases/download/latest/SmartSavings.apk>
+- Direct (latest APK): <https://github.com/zougar99/smart-savings-android/releases/latest/download/app-debug.apk>
+
+## 🔒 Privacy & data handling
+
+- All analysis, OCR and SMS parsing run **on-device**; no financial data is sent to a server.
+- Android auto-backup and device-to-device transfer are disabled (`allowBackup="false"` with explicit extraction rules): financial records, PIN metadata and Drive tokens stay on the device and are only copied to Google Drive when you explicitly sync.
+- Automatic SMS import is off by default. Enabling it asks for `RECEIVE_SMS` after an in-app explanation; only sender + body hashes are retained for deduplication (90 days), and message text is never stored or transmitted. Manual entry, paste-SMS, OCR receipts and CSV import are available without SMS permission.
+- Encrypted JSON backup uses AES-256-GCM with a locally stored passphrase; keep that passphrase safe — backups cannot be recovered without it.
 
 ## ⚠️ Google Drive setup / troubleshooting
 
@@ -50,3 +63,4 @@ The app requests Drive app-data access only for Drive backup. A 401 usually mean
 - v1.0.3 — MAD Anomaly Alerts.
 - v1.0.4 — Adaptive Budgets (50/30/20).
 - v1.2.2 — Backup and PIN hardening, calendar-correct recurring expenses, spending trends, and Premium palette.
+- v1.3.0 — Fixed-precision money and reversible round-up ledger, Room migration, cash-flow calendar, savings goals, editable 50/30/20 planner, first-run onboarding, transaction editing/undo & reconciliation, CSV import preview, and full EN/FR/AR localization (dynamic engine/notification copy included).

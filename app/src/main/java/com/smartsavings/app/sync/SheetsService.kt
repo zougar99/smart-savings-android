@@ -100,8 +100,8 @@ class SheetsService(private val apiKey: String? = null) {
     private fun friendlyError(code: Int, body: String): String {
         val message = runCatching { JSONObject(body).getJSONObject("error").optString("message") }.getOrNull()
         return when {
-            code == 401 -> "Session Google expirée. Reconnectez-vous."
-            code == 403 -> "Accès Sheets refusé ou quota dépassé. ${message.orEmpty()}"
+            code == 401 -> "Google session expired. Reconnect."
+            code == 403 -> "Sheets access denied or quota exceeded. ${message.orEmpty()}"
             !message.isNullOrBlank() -> "Sheets (HTTP $code) : $message"
             else -> "Sheets (HTTP $code)"
         }

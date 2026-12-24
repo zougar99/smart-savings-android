@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -29,6 +30,9 @@ interface SmartSavingsDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExpense(expense: ExpenseEntity): Long
+
+    @Update
+    suspend fun updateExpense(expense: ExpenseEntity)
 
     @Delete
     suspend fun deleteExpense(expense: ExpenseEntity)
@@ -111,6 +115,35 @@ interface SmartSavingsDao {
     @Query("DELETE FROM processed_sms WHERE date < :before")
     suspend fun pruneProcessedSms(before: Long)
 
+    // Round-up savings ledger
+    @Query("SELECT * FROM round_ups ORDER BY date DESC")
+    fun observeRoundUps(): Flow<List<RoundUpEntity>>
+
+    @Query("SELECT * FROM round_ups")
+    suspend fun roundUpsOnce(): List<RoundUpEntity>
+
+    @Query("SELECT * FROM round_ups WHERE expenseId = :expenseId LIMIT 1")
+    suspend fun roundUpForExpense(expenseId: Long): RoundUpEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRoundUp(entry: RoundUpEntity): Long
+
+    @Delete
+    suspend fun deleteRoundUp(entry: RoundUpEntity)
+
+    // Named savings goals
+    @Query("SELECT * FROM savings_goals ORDER BY deadline ASC, id DESC")
+    fun observeSavingsGoals(): Flow<List<SavingsGoalEntity>>
+
+    @Query("SELECT * FROM savings_goals ORDER BY id ASC")
+    suspend fun savingsGoalsOnce(): List<SavingsGoalEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSavingsGoal(goal: SavingsGoalEntity): Long
+
+    @Delete
+    suspend fun deleteSavingsGoal(goal: SavingsGoalEntity)
+
     // Clear (used by JSON import / restore)
     @Query("DELETE FROM expenses")
     suspend fun clearExpenses()
@@ -126,6 +159,12 @@ interface SmartSavingsDao {
 
     @Query("DELETE FROM debts")
     suspend fun clearDebts()
+
+    @Query("DELETE FROM round_ups")
+    suspend fun clearRoundUps()
+
+    @Query("DELETE FROM savings_goals")
+    suspend fun clearSavingsGoals()
 
     // Settings
     @Query("SELECT * FROM app_settings WHERE id = 1")

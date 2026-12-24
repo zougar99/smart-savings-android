@@ -7,6 +7,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.smartsavings.app.SmartSavingsApplication
+import com.smartsavings.app.R
+import com.smartsavings.app.util.AppStrings
 import com.smartsavings.app.util.DateUtils
 import com.smartsavings.app.util.DebtMath
 import com.smartsavings.app.util.MoneyFormatter
@@ -31,11 +33,11 @@ class ReminderWorker(
             val income = dashboard?.monthIncome ?: 0.0
             val remaining = (income - spent).coerceAtLeast(0.0)
             val msg = buildString {
-                append("Dépenses aujourd'hui ce mois: ${MoneyFormatter.format(spent, currency)}")
-                if (income > 0) append(" · Reste: ${MoneyFormatter.format(remaining, currency)}")
-                if (debtSummary.overdueCount > 0) append(" · ⚠️ ${debtSummary.overdueCount} dette(s) en retard")
+                append(AppStrings.get(R.string.notif_daily_msg, MoneyFormatter.format(spent, currency)))
+                if (income > 0) append(AppStrings.get(R.string.notif_daily_remain, MoneyFormatter.format(remaining, currency)))
+                if (debtSummary.overdueCount > 0) append(AppStrings.get(R.string.notif_daily_overdue, debtSummary.overdueCount))
             }
-            NotificationHelper.show(applicationContext, 1001, "Smart Savings - rappel", msg)
+            NotificationHelper.show(applicationContext, 1001, AppStrings.get(R.string.notif_daily_title), msg)
         }
 
         if (settings.budgetAlertsEnabled) {
@@ -45,13 +47,13 @@ class ReminderWorker(
                 if (b.monthlyLimit > 0 && spent >= b.monthlyLimit) {
                     NotificationHelper.show(
                         applicationContext, 2000 + idx,
-                        "Budget dépassé: ${b.category}",
+                        AppStrings.get(R.string.notif_budget_over_title, b.category),
                         "${MoneyFormatter.format(spent, currency)} / ${MoneyFormatter.format(b.monthlyLimit, currency)}"
                     )
                 } else if (b.monthlyLimit > 0 && spent >= b.monthlyLimit * 0.8) {
                     NotificationHelper.show(
                         applicationContext, 2100 + idx,
-                        "Budget presque atteint: ${b.category}",
+                        AppStrings.get(R.string.notif_budget_near_title, b.category),
                         "${MoneyFormatter.format(spent, currency)} / ${MoneyFormatter.format(b.monthlyLimit, currency)}"
                     )
                 }

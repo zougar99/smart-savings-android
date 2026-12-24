@@ -14,7 +14,7 @@ on:
       release_tag:
         description: Release tag to create (must match app version)
         required: true
-        default: v1.2.2
+        default: v1.3.0
         type: string
 
 permissions:
@@ -41,6 +41,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Run unit tests
         run: bash gradlew :app:testDebugUnitTest
+      - name: Upload unit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Build debug APK
         if: always()
         run: bash gradlew :app:assembleDebug
@@ -52,6 +60,15 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
           retention-days: 14
+      - name: Post build diagnostics (temporary)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OUT=$(bash gradlew :app:testDebugUnitTest :app:assembleDebug 2>&1 | tail -c 28000)
+          gh api -X POST repos/zougar99/smart-savings-android/issues/4/comments -f body="\`\`\`text
+$OUT
+\`\`\`" || true
       - name: Validate release version and APK
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release && success()
         env:

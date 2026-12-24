@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     val budgets by vm.budgets.collectAsState()
     val expenses by vm.expenses.collectAsState()
     val currency = settings?.currency ?: "MAD"
+    val context = LocalContext.current
 
     var question by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("") }
@@ -60,27 +62,27 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         item { Spacer(Modifier.height(8.dp)) }
         item {
             SectionCard(stringResource(R.string.smart_plan)) {
-                Text("Safe-to-spend: ${MoneyFormatter.format(safe.daily, currency)}/jour (${safe.daysLeft} jours restants)")
-                Text("Net worth: ${MoneyFormatter.format(netWorth.total, currency)}")
-                Text("Fonds d'urgence: ${String.format("%.1f", emergency.monthsCovered)} / ${emergency.targetMonths} mois (manque ${MoneyFormatter.format(emergency.gap, currency)})")
-                val goal = if (goalPlan.monthsToGoal == Int.MAX_VALUE) "ajuster budget" else "${MoneyFormatter.format(goalPlan.monthlyNeeded, currency)}/mois · ~${goalPlan.monthsToGoal} mois"
-                Text("Objectif: $goal")
-                Text("Persona: $persona")
+                Text(stringResource(R.string.safe_to_spend_line, MoneyFormatter.format(safe.daily, currency), safe.daysLeft))
+                Text(stringResource(R.string.net_worth_line, MoneyFormatter.format(netWorth.total, currency)))
+                Text(stringResource(R.string.emergency_fund_line, emergency.monthsCovered, emergency.targetMonths, MoneyFormatter.format(emergency.gap, currency)))
+                val goal = if (goalPlan.monthsToGoal == Int.MAX_VALUE) stringResource(R.string.goal_adjust_short) else MoneyFormatter.format(goalPlan.monthlyNeeded, currency) + stringResource(R.string.insights_per_month) + " · ~${goalPlan.monthsToGoal} " + stringResource(R.string.months)
+                Text(stringResource(R.string.goal_line, goal))
+                Text(stringResource(R.string.persona_line, persona))
             }
         }
         item { SectionCard(stringResource(R.string.insights_title)) { Text(stringResource(R.string.insights_desc)) } }
         item {
             val trends = remember(expenses) { FinanceTools.categoryTrends(expenses).take(5) }
             if (trends.isNotEmpty()) {
-                SectionCard("Évolution des dépenses · période comparable") {
-                    Text("Comparaison du début du mois jusqu'à aujourd'hui avec les mêmes jours du mois précédent.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionCard(stringResource(R.string.trends_title)) {
+                    Text(stringResource(R.string.trends_desc), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     trends.forEach { trend ->
                         val direction = when {
                             trend.change > 0.0 -> "↑"
                             trend.change < 0.0 -> "↓"
                             else -> "→"
                         }
-                        val percent = trend.changePercent?.let { " (${if (it > 0) "+" else ""}${it.toInt()}%)" } ?: " (nouveau)"
+                        val percent = trend.changePercent?.let { " (${if (it > 0) "+" else ""}${it.toInt()}%)" } ?: " (${stringResource(R.string.trend_new)})"
                         Text("$direction ${trend.category}: ${MoneyFormatter.format(trend.current, currency)}$percent", style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -105,7 +107,7 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             item {
                 SectionCard(stringResource(R.string.budget_rollovers)) {
                     rollovers.forEach { r ->
-                        Text("• ${r.category}: ${MoneyFormatter.format(r.unspent, currency)} non dépensé")
+                        Text("• ${r.category}: ${MoneyFormatter.format(r.unspent, currency)} — ${stringResource(R.string.budget_rollovers)}")
                     }
                 }
             }
@@ -131,12 +133,12 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                     Button(onClick = {
                         val m = saveAmount.replace(',', '.').toDoubleOrNull() ?: 0.0
                         val months = vm.simulateSave(m)
-                        scenarioResult = if (months == Int.MAX_VALUE) "Épargne insuffisante." else "Objectif atteint en ~$months mois."
+                        scenarioResult = if (months == Int.MAX_VALUE) context.getString(R.string.scenario_insufficient) else context.getString(R.string.scenario_months, months)
                     }) { Text(stringResource(R.string.simulate_save)) }
                     Button(onClick = {
                         val e = extraExpense.replace(',', '.').toDoubleOrNull() ?: 0.0
                         val bal = vm.simulateExpense(e)
-                        scenarioResult = "Solde: ${MoneyFormatter.format(bal, currency)}"
+                        scenarioResult = context.getString(R.string.scenario_balance, MoneyFormatter.format(bal, currency))
                     }) { Text(stringResource(R.string.simulate_expense)) }
                 }
                 if (scenarioResult.isNotBlank()) { Spacer(Modifier.height(8.dp)); Text(scenarioResult) }
@@ -145,12 +147,12 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         item {
             val activeDebts = debts.filter { !it.settled }
             if (activeDebts.isNotEmpty()) {
-                SectionCard("Debt payoff planner") {
+                SectionCard(stringResource(R.string.debt_payoff_title)) {
                     val avalanche = DebtMath.avalancheOrder(activeDebts).take(3)
                     val snowball = DebtMath.snowballOrder(activeDebts).take(3)
-                    Text("Avalanche (moins d'intérêts): " + avalanche.joinToString { it.person.ifBlank { "?" } }, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.avalanche_line, avalanche.joinToString { it.person.ifBlank { "?" } }), style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(4.dp))
-                    Text("Snowball (victoires rapides): " + snowball.joinToString { it.person.ifBlank { "?" } }, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.snowball_line, snowball.joinToString { it.person.ifBlank { "?" } }), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -162,15 +164,15 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                     val spent = monthExpenses.filter { it.category.equals(b.category, true) }.sumOf { it.amount }
                     val limit = b.monthlyLimit
                     when {
-                        limit > 0 && spent > limit * 1.1 -> b.category to "Augmenter ou réduire dépenses (>${(spent/limit*100).toInt()}%)"
-                        limit > 0 && spent < limit * 0.5 -> b.category to "Possible réduire budget (utilisé ${(spent/limit*100).toInt()}%)"
+                        limit > 0 && spent > limit * 1.1 -> b.category to context.getString(R.string.budget_adjust_inc, (spent/limit*100).toInt())
+                        limit > 0 && spent < limit * 0.5 -> b.category to context.getString(R.string.budget_adjust_dec, (spent/limit*100).toInt())
                         else -> null
                     }
                 }.take(4)
                 if (suggestions.isNotEmpty()) {
-                    SectionCard("Budget auto-adjust (suggestions)") {
+                    SectionCard(stringResource(R.string.budget_adjust_title)) {
                         suggestions.forEach { (cat, msg) -> Text("• $cat: $msg", style = MaterialTheme.typography.bodySmall) }
-                        Text("Suggestions non destructives - à confirmer manuellement.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.budget_adjust_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -187,14 +189,14 @@ fun InsightsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             }
         }
         item {
-            SectionCard("Algorithmes & notifications") {
-                Text("• Health Score (0-100): épargne, dettes, budget, objectif, régularité.", style = MaterialTheme.typography.bodySmall)
-                Text("• Anomalies: MAD (Median Absolute Deviation) sur les dépenses.", style = MaterialTheme.typography.bodySmall)
-                Text("• Safe-to-spend: (revenu - dépenses - budgets restants) / jours restants.", style = MaterialTheme.typography.bodySmall)
-                Text("• Forecast 30j: moyenne quotidienne × 30.", style = MaterialTheme.typography.bodySmall)
-                Text("• Dettes: Avalanche = taux haut d'abord, Snowball = petit montant d'abord.", style = MaterialTheme.typography.bodySmall)
-                Text("• Notifications: rappel quotidien smart, alertes budget 80%/100%, dettes en retard.", style = MaterialTheme.typography.bodySmall)
-                Text("• 50/30/20: suggestion budget adaptatif besoins/envies/épargne.", style = MaterialTheme.typography.bodySmall)
+            SectionCard(stringResource(R.string.algorithms_title)) {
+                Text(stringResource(R.string.alg_health), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.alg_anomaly), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.alg_safe), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.alg_forecast), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.alg_debts), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.alg_notifications), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.alg_502020), style = MaterialTheme.typography.bodySmall)
             }
         }
         item { Spacer(Modifier.height(20.dp)) }

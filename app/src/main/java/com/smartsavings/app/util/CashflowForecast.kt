@@ -33,14 +33,15 @@ object CashflowForecast {
             flowFor(DateUtils.dayStart(e.date)).expense += e.amount
         }
         for (item in recurring) {
-            var cursor = item.lastGeneratedDate ?: item.startDate
-            var guard = 0
-            while (guard < 200) {
-                val next = RecurringSchedule.nextAfter(cursor, item.frequency, item.startDate)
-                if (next > horizonEnd) break
-                cursor = next
-                flowFor(DateUtils.dayStart(cursor)).expense += item.amount
-                guard++
+            val occurrences = RecurringSchedule.occurrences(
+                startMillis = item.startDate,
+                lastGeneratedMillis = item.lastGeneratedDate,
+                frequency = item.frequency,
+                untilMillis = horizonEnd,
+                maxOccurrences = 120
+            )
+            occurrences.filter { it >= now }.forEach { occurrence ->
+                flowFor(DateUtils.dayStart(occurrence)).expense += item.amount
             }
         }
 

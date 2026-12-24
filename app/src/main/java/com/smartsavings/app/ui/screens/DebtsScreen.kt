@@ -81,28 +81,29 @@ private fun SplitBillDialog(
     onDismiss: () -> Unit,
     onConfirm: (Double, List<String>, String, String) -> Unit
 ) {
+    val context = LocalContext.current
     var total by remember { mutableStateOf("") }
     var people by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("Split bill") }
+    var note by remember { mutableStateOf(context.getString(R.string.split_bill_title)) }
     var type by remember { mutableStateOf(DebtMath.TYPE_OWED_TO_ME) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Split bill") },
+        title = { Text(context.getString(R.string.split_bill_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = type == DebtMath.TYPE_OWED_TO_ME, onClick = { type = DebtMath.TYPE_OWED_TO_ME }, label = { Text("On me doit") })
-                    FilterChip(selected = type == DebtMath.TYPE_I_OWE, onClick = { type = DebtMath.TYPE_I_OWE }, label = { Text("Je dois") })
+                    FilterChip(selected = type == DebtMath.TYPE_OWED_TO_ME, onClick = { type = DebtMath.TYPE_OWED_TO_ME }, label = { Text(context.getString(R.string.owed_to_me)) })
+                    FilterChip(selected = type == DebtMath.TYPE_I_OWE, onClick = { type = DebtMath.TYPE_I_OWE }, label = { Text(context.getString(R.string.i_owe)) })
                 }
-                OutlinedTextField(value = total, onValueChange = { total = it }, label = { Text("Total ($currency)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = people, onValueChange = { people = it }, label = { Text("Personnes (séparées par virgule)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(value = total, onValueChange = { total = it }, label = { Text(context.getString(R.string.amount_hint, currency)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = people, onValueChange = { people = it }, label = { Text(context.getString(R.string.split_people)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text(context.getString(R.string.note)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 val parsedTotal = total.replace(',', '.').toDoubleOrNull() ?: 0.0
                 val names = people.split(',').map { it.trim() }.filter { it.isNotBlank() }
                 if (parsedTotal > 0 && names.isNotEmpty()) {
-                    Text("Part: ${MoneyFormatter.format(parsedTotal / names.size, currency)} / personne", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(context.getString(R.string.split_share, MoneyFormatter.format(parsedTotal / names.size, currency)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
@@ -112,13 +113,13 @@ private fun SplitBillDialog(
                 val parsedTotal = total.replace(',', '.').toDoubleOrNull()
                 val names = people.split(',').map { it.trim() }.filter { it.isNotBlank() }
                 when {
-                    parsedTotal == null || parsedTotal <= 0.0 -> error = "Montant invalide."
-                    names.isEmpty() -> error = "Ajoutez au moins une personne."
+                    parsedTotal == null || parsedTotal <= 0.0 -> error = context.getString(R.string.debt_invalid_amount)
+                    names.isEmpty() -> error = context.getString(R.string.debt_at_least_one_person)
                     else -> onConfirm(parsedTotal, names, type, note.ifBlank { "Split bill" })
                 }
-            }) { Text("Créer") }
+            }) { Text(context.getString(R.string.split_create)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(context.getString(R.string.cancel)) } }
     )
 }
 
@@ -137,6 +138,7 @@ private fun parseDueDate(text: String): Long? {
 
 @Composable
 fun DebtsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val debts by vm.debts.collectAsState()
     val summary by vm.debtSummary.collectAsState()
     val settings by vm.settings.collectAsState()
@@ -165,13 +167,13 @@ fun DebtsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 BalancePill(
-                    label = "On me doit",
+                    label = context.getString(R.string.owed_to_me),
                     value = MoneyFormatter.compact(summary.owedToMe, currency),
                     accent = Color(0xFF1B9E77),
                     modifier = Modifier.weight(1f)
                 )
                 BalancePill(
-                    label = "Je dois",
+                    label = context.getString(R.string.i_owe),
                     value = MoneyFormatter.compact(summary.iOwe, currency),
                     accent = Color(0xFFD1495B),
                     modifier = Modifier.weight(1f)
@@ -200,14 +202,14 @@ fun DebtsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = { showSplit = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)) { Text("Split") }
+                OutlinedButton(onClick = { showSplit = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)) { Text(context.getString(R.string.split_short)) }
                 Button(
                     onClick = { editing = null; showEditor = true },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Nouveau")
+                    Text(context.getString(R.string.debt_new))
                 }
             }
         }
@@ -236,7 +238,7 @@ fun DebtsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         }
         item {
             Text(
-                "Astuce : enregistrez chaque prêt dès qu'il est conclu. Un rappel d'échéance vous aide à ne rien oublier.",
+                stringResource(R.string.debt_tip),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -273,16 +275,16 @@ fun DebtsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     deleteFor?.let { debt ->
         AlertDialog(
             onDismissRequest = { deleteFor = null },
-            title = { Text("Supprimer ce mouvement ?") },
+            title = { Text(context.getString(R.string.debt_delete_title)) },
             text = { Text("${debt.person} · ${MoneyFormatter.format(debt.amount, currency)}") },
             confirmButton = {
                 TextButton(onClick = {
                     vm.deleteDebt(debt)
                     deleteFor = null
-                }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
+                }) { Text(context.getString(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteFor = null }) { Text("Annuler") }
+                TextButton(onClick = { deleteFor = null }) { Text(context.getString(R.string.cancel)) }
             }
         )
     }
@@ -301,6 +303,7 @@ fun DebtsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
 
 @Composable
 private fun DebtsHero(summary: DebtMath.DebtSummary, currency: String) {
+    val context = LocalContext.current
     val positive = summary.net >= 0.0
     Box(
         modifier = Modifier
@@ -316,7 +319,7 @@ private fun DebtsHero(summary: DebtMath.DebtSummary, currency: String) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                "Position nette des crédits",
+                stringResource(R.string.debt_net_position),
                 color = Color.White.copy(alpha = 0.85f),
                 style = MaterialTheme.typography.labelLarge
             )
@@ -327,18 +330,18 @@ private fun DebtsHero(summary: DebtMath.DebtSummary, currency: String) {
                 fontWeight = FontWeight.Bold
             )
             Text(
-                if (positive) "On vous doit plus que vous ne devez."
-                else "Vous devez plus que l'on vous doit.",
+                if (positive) context.getString(R.string.debt_positive_balance)
+                else context.getString(R.string.debt_negative_balance),
                 color = Color.White.copy(alpha = 0.9f),
                 style = MaterialTheme.typography.bodyMedium
             )
             Spacer(Modifier.height(2.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                Text("${summary.activeCount} actifs", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                Text("${summary.settledCount} réglés", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium)
+                Text(context.getString(R.string.debt_active_count, summary.activeCount), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                Text(context.getString(R.string.debt_settled_count, summary.settledCount), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium)
                 if (summary.monthlyInterestCost > 0.0) {
                     Text(
-                        "Intérêts ${MoneyFormatter.compact(summary.monthlyInterestCost, currency)}/mois",
+                        context.getString(R.string.debt_monthly_interest, MoneyFormatter.compact(summary.monthlyInterestCost, currency)),
                         color = Color.White.copy(alpha = 0.85f),
                         style = MaterialTheme.typography.labelMedium
                     )
@@ -350,6 +353,7 @@ private fun DebtsHero(summary: DebtMath.DebtSummary, currency: String) {
 
 @Composable
 private fun BalancePill(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
@@ -364,6 +368,7 @@ private fun BalancePill(label: String, value: String, accent: Color, modifier: M
 
 @Composable
 private fun AlertRow(overdue: Int, dueSoon: Int) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -380,8 +385,8 @@ private fun AlertRow(overdue: Int, dueSoon: Int) {
             modifier = Modifier.size(20.dp)
         )
         val parts = buildList {
-            if (overdue > 0) add("$overdue en retard")
-            if (dueSoon > 0) add("$dueSoon à échéance proche")
+            if (overdue > 0) add(stringResource(R.string.debt_overdue_count, overdue))
+            if (dueSoon > 0) add(stringResource(R.string.debt_due_soon_count, dueSoon))
         }
         Text(
             parts.joinToString(" · "),
@@ -402,6 +407,7 @@ private fun DebtCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
     val lent = DebtMath.isLent(debt)
     val accent = if (lent) Color(0xFF1B9E77) else Color(0xFFD1495B)
     val outstanding = DebtMath.remaining(debt)
@@ -427,9 +433,9 @@ private fun DebtCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(debt.person.ifBlank { "Sans nom" }, fontWeight = FontWeight.SemiBold)
+                Text(debt.person.ifBlank { context.getString(R.string.debt_unnamed) }, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (lent) "Je lui ai prêté" else "Il/elle m'a prêté",
+                    if (lent) context.getString(R.string.debt_lent_by_me) else context.getString(R.string.debt_lent_to_me),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -441,7 +447,7 @@ private fun DebtCard(
                     color = if (debt.settled) MaterialTheme.colorScheme.onSurfaceVariant else accent
                 )
                 Text(
-                    "sur ${MoneyFormatter.compact(debt.amount, currency)}",
+                    context.getString(R.string.debt_of, MoneyFormatter.compact(debt.amount, currency)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -457,7 +463,7 @@ private fun DebtCard(
                     trackColor = accent.copy(alpha = 0.15f)
                 )
                 Text(
-                    "Remboursé ${MoneyFormatter.format(DebtMath.repaid(debt), currency)} (${(progress * 100).toInt()} %)",
+                    context.getString(R.string.debt_repaid, MoneyFormatter.format(DebtMath.repaid(debt), currency), (progress * 100).toInt()),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -466,33 +472,33 @@ private fun DebtCard(
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             when {
-                debt.settled -> StatusChip("Réglé", Color(0xFF1B9E77))
-                overdue -> StatusChip("En retard", MaterialTheme.colorScheme.error)
-                dueSoon -> StatusChip("Échéance $due", Color(0xFFB26A00))
-                due != null -> StatusChip("Échéance $due", MaterialTheme.colorScheme.onSurfaceVariant)
-                else -> StatusChip("Sans échéance", MaterialTheme.colorScheme.onSurfaceVariant)
+                debt.settled -> StatusChip(context.getString(R.string.debt_settled_chip), Color(0xFF1B9E77))
+                overdue -> StatusChip(context.getString(R.string.debt_overdue_chip), MaterialTheme.colorScheme.error)
+                dueSoon -> StatusChip(context.getString(R.string.debt_due_chip, due), Color(0xFFB26A00))
+                due != null -> StatusChip(context.getString(R.string.debt_due_chip, due), MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> StatusChip(context.getString(R.string.debt_no_due_chip), MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (debt.interestRate > 0.0) {
-                StatusChip("${"%.1f".format(debt.interestRate)} %/an", MaterialTheme.colorScheme.primary)
+                StatusChip(context.getString(R.string.debt_annual_rate, debt.interestRate), MaterialTheme.colorScheme.primary)
             }
             Spacer(Modifier.weight(1f))
             if (debt.settled) {
                 IconButton(onClick = onReopen) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Réouvrir", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = context.getString(R.string.debt_reopen), modifier = Modifier.size(18.dp))
                 }
             } else {
                 IconButton(onClick = onPay) {
-                    Icon(Icons.Default.Check, contentDescription = "Encaisser un paiement", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Check, contentDescription = context.getString(R.string.debt_collect_action), modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onSettle) {
-                    Icon(Icons.Default.Handshake, contentDescription = "Tout régler", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Handshake, contentDescription = context.getString(R.string.debt_settle_all), modifier = Modifier.size(18.dp))
                 }
             }
             IconButton(onClick = onEdit) {
-                Icon(Icons.Default.Edit, contentDescription = "Modifier", modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Edit, contentDescription = context.getString(R.string.edit), modifier = Modifier.size(18.dp))
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = "Supprimer", modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Delete, contentDescription = context.getString(R.string.delete), modifier = Modifier.size(18.dp))
             }
         }
 
@@ -504,6 +510,7 @@ private fun DebtCard(
 
 @Composable
 private fun StatusChip(text: String, color: Color) {
+    val context = LocalContext.current
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -516,10 +523,11 @@ private fun StatusChip(text: String, color: Color) {
 
 @Composable
 private fun RepaymentPlanCard(debts: List<DebtEntity>, currency: String) {
+    val context = LocalContext.current
     val order = DebtMath.avalancheOrder(debts.filterNot { DebtMath.isLent(it) })
-    SectionCard("Plan de remboursement (avalanche)") {
+    SectionCard(context.getString(R.string.debt_plan_title)) {
         Text(
-            "Remboursez d'abord le crédit le plus cher pour réduire le coût total.",
+            context.getString(R.string.debt_plan_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -533,16 +541,16 @@ private fun RepaymentPlanCard(debts: List<DebtEntity>, currency: String) {
                     Text("${index + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(debt.person.ifBlank { "Sans nom" }, fontWeight = FontWeight.Medium)
+                    Text(debt.person.ifBlank { context.getString(R.string.debt_unnamed) }, fontWeight = FontWeight.Medium)
                     Text(
-                        "${"%.1f".format(debt.interestRate)} %/an · reste ${MoneyFormatter.compact(DebtMath.remaining(debt), currency)}",
+                        context.getString(R.string.debt_rate_and_remaining, debt.interestRate, MoneyFormatter.compact(DebtMath.remaining(debt), currency)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 val plan = DebtMath.installmentPlan(debt, (DebtMath.remaining(debt) / 6.0).coerceAtLeast(50.0))
                 if (plan != null) {
-                    Text("~${plan.months} mois", style = MaterialTheme.typography.labelMedium)
+                    Text(context.getString(R.string.debt_months_short, plan.months), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -551,6 +559,7 @@ private fun RepaymentPlanCard(debts: List<DebtEntity>, currency: String) {
 
 @Composable
 private fun EmptyDebts(hasAny: Boolean, onAdd: () -> Unit) {
+    val context = LocalContext.current
     SectionCard {
         Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
@@ -565,18 +574,17 @@ private fun EmptyDebts(hasAny: Boolean, onAdd: () -> Unit) {
                 Icon(Icons.Default.Handshake, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
             Text(
-                if (hasAny) "Aucun mouvement dans ce filtre" else "Aucun prêt enregistré",
+                context.getString(if (hasAny) R.string.debt_empty_filter else R.string.debt_empty_all),
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                if (hasAny) "Changez de filtre pour voir vos autres crédits."
-                else "Suivez l'argent que vous prêtez et celui que l'on vous prête.",
+                context.getString(if (hasAny) R.string.debt_empty_filter_desc else R.string.debt_empty_all_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             if (!hasAny) {
-                Button(onClick = onAdd) { Text("Ajouter un prêt") }
+                Button(onClick = onAdd) { Text(context.getString(R.string.debt_add_loan)) }
             }
         }
     }
@@ -589,6 +597,7 @@ private fun DebtEditorDialog(
     onDismiss: () -> Unit,
     onSave: (String, Double, String, Long?, String, Double, Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     var person by remember { mutableStateOf(existing?.person ?: "") }
     var amount by remember {
         mutableStateOf(existing?.amount?.takeIf { it > 0 }?.let { "%.2f".format(it) } ?: "")
@@ -610,7 +619,7 @@ private fun DebtEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Nouveau prêt / crédit" else "Modifier le prêt") },
+        title = { Text(context.getString(if (existing == null) R.string.debt_new_title else R.string.debt_edit_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -620,25 +629,25 @@ private fun DebtEditorDialog(
                     FilterChip(
                         selected = type == DebtMath.TYPE_OWED_TO_ME,
                         onClick = { type = DebtMath.TYPE_OWED_TO_ME },
-                        label = { Text("Je prête") }
+                        label = { Text(context.getString(R.string.debt_i_lend)) }
                     )
                     FilterChip(
                         selected = type == DebtMath.TYPE_I_OWE,
                         onClick = { type = DebtMath.TYPE_I_OWE },
-                        label = { Text("On me prête") }
+                        label = { Text(context.getString(R.string.debt_i_borrow)) }
                     )
                 }
                 OutlinedTextField(
                     value = person,
                     onValueChange = { person = it },
-                    label = { Text("Personne") },
+                    label = { Text(context.getString(R.string.debt_person)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it },
-                    label = { Text("Montant ($currency)") },
+                    label = { Text(context.getString(R.string.amount_hint, currency)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
@@ -646,7 +655,7 @@ private fun DebtEditorDialog(
                 OutlinedTextField(
                     value = dueText,
                     onValueChange = { dueText = it },
-                    label = { Text("Échéance (JJ/MM/AAAA)") },
+                    label = { Text(context.getString(R.string.debt_due_hint)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
@@ -655,7 +664,7 @@ private fun DebtEditorDialog(
                     OutlinedTextField(
                         value = rate,
                         onValueChange = { rate = it },
-                        label = { Text("Taux annuel (%) — optionnel") },
+                        label = { Text(context.getString(R.string.debt_rate_hint)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
@@ -664,14 +673,14 @@ private fun DebtEditorDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Note") },
+                    label = { Text(context.getString(R.string.note)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Rappel d'échéance", style = MaterialTheme.typography.bodyMedium)
+                        Text(context.getString(R.string.debt_reminder), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "Notifier quelques jours avant la date",
+                            context.getString(R.string.debt_reminder_desc),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -687,10 +696,10 @@ private fun DebtEditorDialog(
             Button(onClick = {
                 val parsedAmount = amount.replace(',', '.').toDoubleOrNull()
                 when {
-                    person.isBlank() -> error = "Indiquez le nom de la personne."
-                    parsedAmount == null || parsedAmount <= 0.0 -> error = "Entrez un montant valide."
+                    person.isBlank() -> error = context.getString(R.string.debt_name_required)
+                    parsedAmount == null || parsedAmount <= 0.0 -> error = context.getString(R.string.debt_valid_amount_required)
                     dueText.isNotBlank() && parseDueDate(dueText) == null ->
-                        error = "Date invalide. Format attendu : JJ/MM/AAAA."
+                        error = context.getString(R.string.debt_invalid_date_format)
                     else -> onSave(
                         person,
                         parsedAmount!!,
@@ -701,10 +710,10 @@ private fun DebtEditorDialog(
                         reminder
                     )
                 }
-            }) { Text(if (existing == null) "Enregistrer" else "Mettre à jour") }
+            }) { Text(context.getString(if (existing == null) R.string.save else R.string.debt_update)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Annuler") }
+            TextButton(onClick = onDismiss) { Text(context.getString(R.string.cancel)) }
         }
     )
 }
@@ -716,23 +725,24 @@ private fun PaymentDialog(
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit
 ) {
+    val context = LocalContext.current
     val outstanding = DebtMath.remaining(debt)
     var value by remember { mutableStateOf("%.2f".format(outstanding)) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (DebtMath.isLent(debt)) "Encaisser un remboursement" else "Effectuer un paiement") },
+        title = { Text(context.getString(if (DebtMath.isLent(debt)) R.string.debt_collect_title else R.string.debt_pay_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "${debt.person} · reste ${MoneyFormatter.format(outstanding, currency)}",
+                    context.getString(R.string.debt_remaining_line, debt.person.ifBlank { context.getString(R.string.debt_unnamed) }, MoneyFormatter.format(outstanding, currency)),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 OutlinedTextField(
                     value = value,
                     onValueChange = { value = it },
-                    label = { Text("Montant ($currency)") },
+                    label = { Text(context.getString(R.string.amount_hint, currency)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
@@ -741,21 +751,21 @@ private fun PaymentDialog(
                 OutlinedButton(
                     onClick = { value = "%.2f".format(outstanding) },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Tout le montant restant") }
+                ) { Text(context.getString(R.string.debt_pay_all)) }
             }
         },
         confirmButton = {
             Button(onClick = {
                 val parsed = value.replace(',', '.').toDoubleOrNull()
                 when {
-                    parsed == null || parsed <= 0.0 -> error = "Montant invalide."
-                    parsed > outstanding + 0.01 -> error = "Le montant dépasse le reste dû."
+                    parsed == null || parsed <= 0.0 -> error = context.getString(R.string.debt_invalid_amount)
+                    parsed > outstanding + 0.01 -> error = context.getString(R.string.debt_exceeds_remaining)
                     else -> onConfirm(parsed!!)
                 }
-            }) { Text("Valider") }
+            }) { Text(context.getString(R.string.debt_confirm)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Annuler") }
+            TextButton(onClick = onDismiss) { Text(context.getString(R.string.cancel)) }
         }
     )
 }

@@ -1,5 +1,6 @@
 package com.smartsavings.app.util
 
+import com.smartsavings.app.R
 import com.smartsavings.app.data.CategoryBudgetEntity
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -19,10 +20,10 @@ object HealthScore {
     const val MAX_SCORE = 100
 
     fun label(score: Int): String = when {
-        score >= 80 -> "Excellent"
-        score >= 65 -> "Bon"
-        score >= 50 -> "Moyen"
-        else -> "À améliorer"
+        score >= 80 -> AppStrings.get(R.string.score_excellent)
+        score >= 65 -> AppStrings.get(R.string.score_good)
+        score >= 50 -> AppStrings.get(R.string.score_average)
+        else -> AppStrings.get(R.string.score_poor)
     }
 
     fun tone(score: Int): String = when {

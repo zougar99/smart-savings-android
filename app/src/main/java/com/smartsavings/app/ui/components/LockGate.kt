@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.smartsavings.app.R
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +61,7 @@ import com.smartsavings.app.sync.SecureStore
 @Composable
 fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val pinEnabled = remember { SecureStore.pinEnabled(context) }
+    val pinEnabled = remember { runCatching { SecureStore.pinEnabled(context) }.getOrDefault(false) }
     val shouldLock = lockEnabled || pinEnabled
     if (!shouldLock) {
         content()
@@ -102,7 +104,7 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
     val promptInfo = remember {
         BiometricPrompt.PromptInfo.Builder()
             .setTitle("Smart Savings")
-            .setSubtitle("Unlock to access your finances")
+            .setSubtitle(context.getString(R.string.lock_subtitle))
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or
                     BiometricManager.Authenticators.BIOMETRIC_WEAK or
@@ -113,7 +115,7 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
 
     val unlockBiometric: () -> Unit = {
         if (activity == null) {
-            error = "Impossible d'ouvrir la fenêtre biométrique. Utilisez votre PIN."
+            error = context.getString(R.string.lock_biometric_unavailable)
         } else {
             val prompt = BiometricPrompt(
                 activity,
@@ -146,11 +148,11 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Default.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp)) }
             Text("Smart Savings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("Vos finances sont protégées.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
+            Text(stringResource(R.string.lock_subtitle), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
             if (pinEnabled) {
                 OutlinedTextField(
                     value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8) },
-                    label = { Text("PIN") }, singleLine = true,
+                    label = { Text(stringResource(R.string.lock_pin_label)) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
@@ -161,14 +163,14 @@ fun LockGate(lockEnabled: Boolean, content: @Composable () -> Unit) {
                         unlocked = true
                     } else {
                         val waitMs = SecureStore.pinLockRemaining(context)
-                        error = if (waitMs > 0L) "Trop de tentatives. Réessayez dans ${((waitMs + 999) / 1000)} s." else "PIN incorrect"
+                        error = if (waitMs > 0L) context.getString(R.string.lock_too_many, ((waitMs + 999) / 1000).toInt()) else context.getString(R.string.lock_wrong_pin)
                     }
                     pin = ""
-                }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text("Déverrouiller avec PIN") }
+                }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text(stringResource(R.string.lock_unlock_pin)) }
             }
             if (biometricAvailable) {
                 Button(onClick = unlockBiometric, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Text(if (pinEnabled) "Utiliser biométrie" else "Déverrouiller")
+                    Text(if (pinEnabled) stringResource(R.string.lock_use_biometric) else stringResource(R.string.lock_unlock))
                 }
             }
             error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFD5D5), textAlign = TextAlign.Center) }

@@ -61,7 +61,9 @@ fun DashboardScreen(
     vm: SmartSavingsViewModel,
     modifier: Modifier = Modifier,
     onAddClick: () -> Unit,
-    onCreditsClick: () -> Unit = {}
+    onCreditsClick: () -> Unit = {},
+    onTransactionsClick: () -> Unit = {},
+    onPlanningClick: () -> Unit = {}
 ) {
     val summary by vm.dashboard.collectAsState()
     val settings by vm.settings.collectAsState()
@@ -76,7 +78,7 @@ fun DashboardScreen(
     val subscriptions by vm.subscriptions.collectAsState()
     val rollovers by vm.rollovers.collectAsState()
     val currency = settings?.currency ?: "MAD"
-    val monthLabel = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH))
+    val monthLabel = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
     var search by remember { mutableStateOf("") }
     val filteredRecent = remember(summary.recentExpenses, search) {
         if (search.isBlank()) summary.recentExpenses
@@ -99,7 +101,7 @@ fun DashboardScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        monthLabel.replaceFirstChar { it.uppercase(Locale.FRENCH) },
+                        monthLabel.replaceFirstChar { it.uppercase(Locale.getDefault()) },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -125,7 +127,7 @@ fun DashboardScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 StatPill(stringResource(R.string.avg_per_day), MoneyFormatter.compact(summary.dailyAverage, currency), Modifier.weight(1f))
-                StatPill(stringResource(R.string.projection), MoneyFormatter.compact(summary.projectedMonthEnd, currency), Modifier.weight(1f))
+                StatPill(stringResource(R.string.projected_spending), MoneyFormatter.compact(summary.projectedMonthSpending, currency), Modifier.weight(1f))
                 StatPill(stringResource(R.string.forecast_30d), MoneyFormatter.compact(forecast, currency), Modifier.weight(1f))
                 StatPill(stringResource(R.string.streak), "${summary.streak} 🔥", Modifier.weight(1f))
             }
@@ -241,6 +243,21 @@ fun DashboardScreen(
             }
         }
         item {
+            SectionCard(
+                title = stringResource(R.string.planning_card_title),
+                action = {
+                    Text(
+                        stringResource(R.string.see),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(onClick = onPlanningClick)
+                    )
+                }
+            ) {
+                Text(stringResource(R.string.planning_card_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
             SectionCard(stringResource(R.string.savings_goal)) {
                 Text(
                     "${MoneyFormatter.format(summary.savingsCurrent, currency)} / ${MoneyFormatter.format(summary.savingsGoal, currency)}",
@@ -268,8 +285,18 @@ fun DashboardScreen(
             }
         }
         item {
-            SectionCard(stringResource(R.string.recent_expenses)) {
-                OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text("Rechercher (note, catégorie, montant)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            SectionCard(
+                title = stringResource(R.string.recent_expenses),
+                action = {
+                    Text(
+                        stringResource(R.string.see_all),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(onClick = onTransactionsClick)
+                    )
+                }
+            ) {
+                OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text(stringResource(R.string.recent_search_label)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Spacer(Modifier.height(8.dp))
                 if (filteredRecent.isEmpty()) {
                     Text(stringResource(R.string.no_expenses_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -320,7 +347,7 @@ fun DashboardScreen(
                     Text(
                         java.time.Instant.ofEpochMilli(e.date)
                             .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                            .format(DateTimeFormatter.ofPattern("dd MMM", Locale.FRENCH)),
+                            .format(DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault())),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

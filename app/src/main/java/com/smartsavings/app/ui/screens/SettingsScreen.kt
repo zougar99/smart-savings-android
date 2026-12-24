@@ -1,6 +1,7 @@
 package com.smartsavings.app.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +52,7 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.stringResource
 import com.smartsavings.app.R
 import com.smartsavings.app.sync.SecureStore
+import com.smartsavings.app.util.CrashLog
 import com.smartsavings.app.ui.SmartSavingsViewModel
 import com.smartsavings.app.ui.components.DriveSyncSection
 import com.smartsavings.app.ui.components.SectionCard
@@ -69,8 +71,11 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     var convAmount by remember { mutableStateOf("100") }
     var convTo by remember { mutableStateOf("EUR") }
     var showPinDialog by remember { mutableStateOf(false) }
+    var csvRaw by remember { mutableStateOf<String?>(null) }
+    var showSmsDisclosure by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
-    val pinEnabled = remember(exportStatus) { SecureStore.pinEnabled(context) }
+    val pinEnabled = remember(exportStatus) { runCatching { SecureStore.pinEnabled(context) }.getOrDefault(false) }
+    val crashLog = remember(exportStatus) { CrashLog.lastCrash(context) }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -79,8 +84,8 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                     val text = BufferedReader(InputStreamReader(input)).readText()
                     vm.importJson(text)
                 }
-            }.onSuccess { exportStatus = "Import terminé." }
-                .onFailure { exportStatus = "Import échoué : ${it.message}" }
+            }.onSuccess { exportStatus = context.getString(R.string.import_ok) }
+                .onFailure { exportStatus = context.getString(R.string.import_fail, it.message.orEmpty()) }
         }
     }
 
@@ -89,8 +94,8 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             vm.exportJson { json ->
                 runCatching {
                     context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
-                }.onSuccess { exportStatus = "Export terminé." }
-                    .onFailure { exportStatus = "Export échoué : ${it.message}" }
+                }.onSuccess { exportStatus = context.getString(R.string.export_ok) }
+                    .onFailure { exportStatus = context.getString(R.string.export_fail, it.message.orEmpty()) }
             }
         }
     }
@@ -100,8 +105,8 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             vm.exportCsv { csv ->
                 runCatching {
                     context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) }
-                }.onSuccess { exportStatus = "CSV exporté." }
-                    .onFailure { exportStatus = "CSV échoué : ${it.message}" }
+                }.onSuccess { exportStatus = context.getString(R.string.csv_exported) }
+                    .onFailure { exportStatus = context.getString(R.string.csv_export_fail, it.message.orEmpty()) }
             }
         }
     }
@@ -110,11 +115,9 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
         if (uri != null) {
             runCatching {
                 context.contentResolver.openInputStream(uri)?.use { input ->
-                    val text = BufferedReader(InputStreamReader(input)).readText()
-                    vm.importCsv(text)
+                    csvRaw = BufferedReader(InputStreamReader(input)).readText()
                 }
-            }.onSuccess { exportStatus = "CSV importé." }
-                .onFailure { exportStatus = "CSV import échoué : ${it.message}" }
+            }.onFailure { exportStatus = context.getString(R.string.csv_import_fail, it.message.orEmpty()) }
         }
     }
 
@@ -126,8 +129,8 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                         context, out, dashboard, expenses, settings?.currency ?: "MAD"
                     )
                 }
-            }.onSuccess { exportStatus = "PDF exporté." }
-                .onFailure { exportStatus = "PDF échoué : ${it.message}" }
+            }.onSuccess { exportStatus = context.getString(R.string.pdf_exported) }
+                .onFailure { exportStatus = context.getString(R.string.pdf_export_fail, it.message.orEmpty()) }
         }
     }
 
@@ -136,11 +139,11 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             vm.exportJson { json ->
                 runCatching {
                     val pass = SecureStore.passphrase(context)
-                    require(!pass.isNullOrBlank()) { "Définissez une passphrase de backup d'abord." }
+                    require(!pass.isNullOrBlank()) { context.getString(R.string.encrypted_export_need_passphrase) }
                     val encrypted = com.smartsavings.app.sync.CryptoUtils.encrypt(json, pass)
                     context.contentResolver.openOutputStream(uri)?.use { it.write(encrypted.toByteArray()) }
-                }.onSuccess { exportStatus = "Export chiffré terminé." }
-                    .onFailure { exportStatus = "Export chiffré échoué : ${it.message}" }
+                }.onSuccess { exportStatus = context.getString(R.string.encrypted_export_ok) }
+                    .onFailure { exportStatus = context.getString(R.string.encrypted_export_fail, it.message.orEmpty()) }
             }
         }
     }
@@ -187,10 +190,10 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             val currentLang = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { "system" }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
-                    "" to "System",
-                    "en" to "English",
-                    "fr" to "Français",
-                    "ar-MA" to "العربية"
+                    "" to stringResource(R.string.locale_system),
+                    "en" to stringResource(R.string.locale_en),
+                    "fr" to stringResource(R.string.locale_fr),
+                    "ar-MA" to stringResource(R.string.locale_ar)
                 ).forEach { (tag, label) ->
                     val selected = if (tag.isEmpty()) currentLang.isBlank() || currentLang == "system" else currentLang.startsWith(tag)
                     FilterChip(
@@ -258,7 +261,7 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
                 when {
                     !enabled -> vm.toggleSmsAuto(false)
                     ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED -> vm.toggleSmsAuto(true)
-                    else -> smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
+                    else -> showSmsDisclosure = true
                 }
             }
             Divider()
@@ -270,26 +273,27 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             Divider()
             OutlinedButton(onClick = {
                 com.smartsavings.app.notifications.NotificationHelper.show(
-                    context, 9999, "Smart Savings", "Notification test ✅ - tes alertes marchent."
+                    context, 9999, "Smart Savings", context.getString(R.string.notification_test_body)
                 )
-                exportStatus = "Notification envoyée."
-            }) { Text("Tester notification") }
+                exportStatus = context.getString(R.string.notification_sent)
+            }) { Text(stringResource(R.string.test_notification)) }
         }
 
         SectionCard(stringResource(R.string.security)) {
-            SettingToggle("Face ID / Empreinte", "Utiliser la biométrie du téléphone (Face ID/empreinte) pour déverrouiller.", settings?.biometricLock == true) { vm.toggleBiometric(it) }
+            SettingToggle(stringResource(R.string.face_id), stringResource(R.string.face_id_desc), settings?.biometricLock == true) { vm.toggleBiometric(it) }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Code PIN (app)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                    Text(if (pinEnabled) "PIN actif - indépendant du téléphone" else "Créer un code PIN dans l'app (sans utiliser le code du téléphone)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.pin_title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(if (pinEnabled) stringResource(R.string.pin_active) else stringResource(R.string.pin_inactive), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pinInput = ""; showPinDialog = true }) { Text(if (pinEnabled) "Changer" else "Définir") }
-                    if (pinEnabled) TextButton(onClick = { SecureStore.clearPin(context); exportStatus = "PIN désactivé" }) { Text("Off") }
+                    OutlinedButton(onClick = { pinInput = ""; showPinDialog = true }) { Text(if (pinEnabled) stringResource(R.string.pin_change) else stringResource(R.string.pin_set)) }
+                    if (pinEnabled) TextButton(onClick = { SecureStore.clearPin(context); exportStatus = context.getString(R.string.pin_disabled) }) { Text(stringResource(R.string.pin_off)) }
                 }
             }
             Text(stringResource(R.string.security_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.backup_privacy_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         SectionCard(stringResource(R.string.backup_exports)) {
@@ -304,15 +308,35 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { pdfExportLauncher.launch("smart-savings-report.pdf") }) { Text(stringResource(R.string.export_pdf)) }
-                OutlinedButton(onClick = { encryptedExportLauncher.launch("smart-savings-backup-encrypted.json") }) { Text("Export chiffré") }
+                OutlinedButton(onClick = { encryptedExportLauncher.launch("smart-savings-backup-encrypted.json") }) { Text(stringResource(R.string.encrypted_export)) }
             }
             exportStatus?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
         }
 
+        if (!crashLog.isNullOrBlank()) {
+            SectionCard(stringResource(R.string.crash_report_title)) {
+                Text(stringResource(R.string.crash_report_found), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, crashLog.orEmpty())
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(intent, "Smart Savings")) }
+                    }) { Text(stringResource(R.string.crash_report_share)) }
+                    TextButton(onClick = {
+                        CrashLog.clear(context)
+                        exportStatus = context.getString(R.string.crash_report_title)
+                    }) { Text(stringResource(R.string.crash_report_clear)) }
+                }
+            }
+        }
+
         SectionCard(stringResource(R.string.about)) {
-            Text("Smart Savings · v1.1.2", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.about_version), fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.about_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Box(
                 modifier = Modifier
@@ -330,23 +354,48 @@ fun SettingsScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier) {
     if (showPinDialog) {
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
-            title = { Text("PIN") },
+            title = { Text(stringResource(R.string.pin_dialog_title)) },
             text = {
                 OutlinedTextField(
                     value = pinInput,
                     onValueChange = { pinInput = it.filter(Char::isDigit).take(8) },
-                    label = { Text("4-8 chiffres") },
+                    label = { Text(stringResource(R.string.pin_hint)) },
                     singleLine = true
                 )
             },
             confirmButton = {
                 Button(onClick = {
-                    if (pinInput.length < 4) exportStatus = "PIN trop court"
-                    else { SecureStore.setPin(context, pinInput); exportStatus = "PIN enregistré" }
+                    if (pinInput.length < 4) exportStatus = context.getString(R.string.pin_too_short)
+                    else { SecureStore.setPin(context, pinInput); exportStatus = context.getString(R.string.pin_saved) }
                     showPinDialog = false
-                }) { Text("Enregistrer") }
+                }) { Text(stringResource(R.string.save)) }
             },
-            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+
+    if (showSmsDisclosure) {
+        AlertDialog(
+            onDismissRequest = { showSmsDisclosure = false },
+            title = { Text(stringResource(R.string.sms_permission_title)) },
+            text = { Text(stringResource(R.string.sms_permission_body)) },
+            confirmButton = {
+                Button(onClick = {
+                    showSmsDisclosure = false
+                    smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = { TextButton(onClick = { showSmsDisclosure = false }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+
+    csvRaw?.let { raw ->
+        CsvImportDialog(
+            raw = raw,
+            vm = vm,
+            currency = settings?.currency ?: "MAD",
+            onDismiss = { csvRaw = null },
+            onStatus = { exportStatus = it }
         )
     }
 }

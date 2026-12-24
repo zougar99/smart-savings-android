@@ -132,8 +132,8 @@ class DriveService {
     private fun friendlyError(code: Int, body: String): String {
         val message = runCatching { JSONObject(body).getJSONObject("error").optString("message") }.getOrNull()
         return when {
-            code == 401 -> "Session Google expirée. Reconnectez-vous depuis Réglages."
-            code == 403 -> "Accès Drive refusé ou quota dépassé. ${message.orEmpty()}"
+            code == 401 -> "Google session expired. Reconnect from Settings."
+            code == 403 -> "Drive access denied or quota exceeded. ${message.orEmpty()}"
             !message.isNullOrBlank() -> "Drive (HTTP $code) : $message"
             else -> "Drive (HTTP $code)"
         }

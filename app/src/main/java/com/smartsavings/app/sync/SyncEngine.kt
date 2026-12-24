@@ -1,7 +1,9 @@
 package com.smartsavings.app.sync
 
 import android.content.Context
+import com.smartsavings.app.R
 import com.smartsavings.app.data.SmartSavingsRepository
+import com.smartsavings.app.util.AppStrings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,14 +26,14 @@ class SyncEngine(
         val state = repository.syncState()
         val remoteFile = drive.findFile(token, DriveAuth.BACKUP_FILE_NAME)
         if (remoteFile == null) {
-            return push(token, state.revision + 1, null, "Première sauvegarde créée dans Google Drive.")
+            return push(token, state.revision + 1, null, AppStrings.get(R.string.sync_first))
         }
 
         val remoteRaw = try {
             drive.download(token, remoteFile.id)
         } catch (e: DriveException) {
             if (e.message?.contains("404") == true) {
-                return push(token, state.revision + 1, null, "Fichier Drive introuvable, nouvelle sauvegarde créée.")
+                return push(token, state.revision + 1, null, AppStrings.get(R.string.sync_recreated_file))
             }
             throw e
         }
@@ -39,7 +41,7 @@ class SyncEngine(
         val remoteMeta = repository.metaFromJson(remotePlain)
 
         if (remoteMeta == null) {
-            throw IllegalStateException("Le fichier Drive n'est pas une sauvegarde Smart Savings valide.")
+            throw IllegalStateException(AppStrings.get(R.string.sync_invalid_file))
         }
 
         return when {
@@ -50,18 +52,18 @@ class SyncEngine(
                         revision = state.revision + 1,
                         fileId = null,
                         name = DriveAuth.CONFLICT_PREFIX + stamp(),
-                        message = "Copie locale conservée dans Drive (conflit), version distante restaurée."
+                        message = AppStrings.get(R.string.sync_conflict)
                     )
                 }
                 pull(token, remoteFile, remotePlain, remoteMeta.revision)
             }
 
             state.revision > remoteMeta.revision -> {
-                push(token, state.revision + 1, remoteFile.id, "Modifications locales envoyées vers Google Drive.")
+                push(token, state.revision + 1, remoteFile.id, AppStrings.get(R.string.sync_push))
             }
 
             state.dirty -> {
-                push(token, state.revision + 1, remoteFile.id, "Modifications locales envoyées vers Google Drive.")
+                push(token, state.revision + 1, remoteFile.id, AppStrings.get(R.string.sync_push))
             }
 
             else -> {
@@ -70,10 +72,10 @@ class SyncEngine(
                         remoteFileId = remoteFile.id,
                         lastSyncedAt = System.currentTimeMillis(),
                         lastError = null,
-                        lastResult = "Déjà à jour (révision ${state.revision})."
+                        lastResult = AppStrings.get(R.string.sync_up_to_date, state.revision)
                     )
                 }
-                SyncOutcome("none", "Déjà à jour (révision ${state.revision}).")
+                SyncOutcome("none", AppStrings.get(R.string.sync_up_to_date, state.revision))
             }
         }
     }
@@ -83,7 +85,7 @@ class SyncEngine(
 
     suspend fun testConnection(token: String): String {
         drive.listFiles(token, "trashed = false", 1)
-        return "Connexion Google Drive OK."
+        return AppStrings.get(R.string.sync_test_ok)
     }
 
     suspend fun recreateBackup(token: String): SyncOutcome {
@@ -94,25 +96,25 @@ class SyncEngine(
             token = token,
             revision = repository.syncState().revision + 1,
             fileId = null,
-            message = "Nouvelle sauvegarde créée sur Google Drive."
+            message = AppStrings.get(R.string.sync_recreate_new)
         )
         val replacement = drive.findFile(token, DriveAuth.BACKUP_FILE_NAME)
-            ?: throw DriveException("La nouvelle sauvegarde a été envoyée mais reste introuvable dans Drive.")
+            ?: throw DriveException(AppStrings.get(R.string.sync_recreate_missing))
         val verified = repository.metaFromJson(unwrap(drive.download(token, replacement.id)))
-            ?: throw DriveException("La nouvelle sauvegarde n'a pas pu être vérifiée; l'ancienne copie est conservée.")
+            ?: throw DriveException(AppStrings.get(R.string.sync_recreate_verify))
         if (verified.revision != repository.syncState().revision) {
-            throw DriveException("La révision de la nouvelle sauvegarde ne correspond pas; ancienne copie conservée.")
+            throw DriveException(AppStrings.get(R.string.sync_recreate_revision))
         }
         if (existing != null && existing.id != replacement.id) {
             runCatching { drive.deleteFile(token, existing.id) }
         }
-        return outcome.copy(message = "Sauvegarde recréée et vérifiée sur Google Drive.")
+        return outcome.copy(message = AppStrings.get(R.string.sync_recreate_done))
     }
 
     suspend fun restore(token: String, file: DriveFile): SyncOutcome {
         val plain = unwrap(drive.download(token, file.id))
         val meta = repository.metaFromJson(plain)
-            ?: throw IllegalStateException("Sauvegarde illisible: ${file.name}")
+            ?: throw IllegalStateException(AppStrings.get(R.string.sync_restore_unreadable, file.name))
         repository.importJson(plain)
         val mainId = drive.findFile(token, DriveAuth.BACKUP_FILE_NAME)?.id ?: file.id
         repository.updateSyncState {
@@ -121,10 +123,10 @@ class SyncEngine(
                 dirty = false,
                 remoteFileId = mainId,
                 lastSyncedAt = System.currentTimeMillis(),
-                lastResult = "Restauré depuis ${file.name}"
+                lastResult = AppStrings.get(R.string.sync_restore_done, file.name)
             )
         }
-        return SyncOutcome("pull", "Données restaurées depuis ${file.name}.")
+        return SyncOutcome("pull", AppStrings.get(R.string.sync_restore_done, file.name))
     }
 
     private suspend fun push(
@@ -179,10 +181,10 @@ class SyncEngine(
                 remoteFileId = file.id,
                 lastSyncedAt = System.currentTimeMillis(),
                 lastError = null,
-                lastResult = "Données reçues de Google Drive (révision $revision)."
+                lastResult = AppStrings.get(R.string.sync_pull_done, revision)
             )
         }
-        return SyncOutcome("pull", "Données synchronisées depuis Google Drive (révision $revision).")
+        return SyncOutcome("pull", AppStrings.get(R.string.sync_pull_done, revision))
     }
 
     private suspend fun createHistorySnapshot(token: String, payload: String) {
@@ -197,14 +199,14 @@ class SyncEngine(
     private suspend fun wrap(plain: String): String {
         if (!repository.syncState().encryptBackups) return plain
         val passphrase = SecureStore.passphrase(context)
-            ?: throw IllegalStateException("Définissez une phrase secrète dans Réglages > Sécurité avant d'activer le chiffrement.")
+            ?: throw IllegalStateException(AppStrings.get(R.string.sync_no_passphrase))
         return CryptoUtils.encrypt(plain, passphrase)
     }
 
     private fun unwrap(raw: String): String {
         if (!CryptoUtils.isEncrypted(raw)) return raw
         val passphrase = SecureStore.passphrase(context)
-            ?: throw IllegalStateException("Cette sauvegarde est chiffrée. Ajoutez la phrase secrète dans Réglages > Sécurité.")
+            ?: throw IllegalStateException(AppStrings.get(R.string.sync_encrypted_need_passphrase))
         return CryptoUtils.decrypt(raw, passphrase)
     }
 

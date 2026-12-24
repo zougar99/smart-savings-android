@@ -1,10 +1,15 @@
 package com.smartsavings.app.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.smartsavings.app.AppContainer
 import com.smartsavings.app.data.CategoryBudgetEntity
+import com.smartsavings.app.data.DeletedExpense
+import com.smartsavings.app.data.SavingsGoalEntity
 import com.smartsavings.app.data.DebtEntity
 import com.smartsavings.app.data.ExpenseEntity
 import com.smartsavings.app.data.IncomeSourceEntity
@@ -20,6 +25,9 @@ import com.smartsavings.app.util.DebtMath
 import com.smartsavings.app.util.ExpenseCategorizer
 import com.smartsavings.app.util.InsightEngine
 import com.smartsavings.app.util.CashflowForecast
+import com.smartsavings.app.R
+import com.smartsavings.app.util.AppStrings
+import com.smartsavings.app.util.CsvImporter
 import com.smartsavings.app.util.FinanceTools
 import com.smartsavings.app.util.HealthScore
 import com.smartsavings.app.util.MoneyFormatter
@@ -44,6 +52,14 @@ class SmartSavingsViewModel(
     val debtSummary = debts.map { DebtMath.summarize(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DebtMath.DebtSummary())
     val settings = repo.observeSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val roundUps = repo.observeRoundUps().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val savingsGoals = repo.observeSavingsGoals().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val goalAllocated = savingsGoals.map { goals -> goals.sumOf { it.currentAmount } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
+
+    var lastDeleted by mutableStateOf<DeletedExpense?>(null)
+        private set
+    private var lastImportedIds: List<Long> = emptyList()
     val syncState = repo.observeSyncState().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val dashboard = repo.observeDashboard().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.smartsavings.app.data.DashboardSummary())
     val insights = combine(dashboard, debts, expenses) { summary, debtList, expenseList ->
@@ -81,7 +97,27 @@ class SmartSavingsViewModel(
     fun addExpense(amount: Double, category: String, note: String, source: String = "manual", date: Long = System.currentTimeMillis()) =
         viewModelScope.launch { repo.addExpense(amount, category, note, source, date) }
 
-    fun deleteExpense(expense: ExpenseEntity) = viewModelScope.launch { repo.deleteExpense(expense) }
+    fun updateExpense(
+        original: ExpenseEntity,
+        amount: Double,
+        category: String,
+        note: String,
+        date: Long = original.date,
+        onResult: (Boolean) -> Unit = {}
+    ) = viewModelScope.launch {
+        onResult(repo.updateExpense(original, amount, category, note, date))
+    }
+
+    fun deleteExpense(expense: ExpenseEntity, onDeleted: (DeletedExpense?) -> Unit = {}) = viewModelScope.launch {
+        val deleted = repo.deleteExpense(expense)
+        lastDeleted = deleted
+        onDeleted(deleted)
+    }
+
+    fun undoDelete() = viewModelScope.launch {
+        lastDeleted?.let { repo.restoreExpense(it) }
+        lastDeleted = null
+    }
 
     fun addIncome(name: String, amount: Double, frequency: String) = viewModelScope.launch {
         repo.upsertIncomeSource(IncomeSourceEntity(name = name, amount = amount, frequency = frequency))
@@ -89,6 +125,9 @@ class SmartSavingsViewModel(
     fun deleteIncome(source: IncomeSourceEntity) = viewModelScope.launch { repo.deleteIncomeSource(source) }
 
     fun setBudget(category: String, limit: Double) = viewModelScope.launch { repo.setBudget(category, limit) }
+    fun applyBudgetPlan(limits: Map<String, Double>) = viewModelScope.launch {
+        limits.forEach { (category, limit) -> repo.setBudget(category, limit) }
+    }
     fun deleteBudget(budget: CategoryBudgetEntity) = viewModelScope.launch { repo.deleteBudget(budget) }
 
     fun setSavingsGoal(goal: Double) = viewModelScope.launch { repo.setSavingsGoal(goal) }
@@ -194,7 +233,28 @@ class SmartSavingsViewModel(
     fun toggleVoice(enabled: Boolean) = viewModelScope.launch { repo.updateSettings { it.copy(voiceInputEnabled = enabled) } }
     fun toggleGamification(enabled: Boolean) = viewModelScope.launch { repo.updateSettings { it.copy(gamificationEnabled = enabled) } }
     fun toggleBiometric(enabled: Boolean) = viewModelScope.launch { repo.updateSettings { it.copy(biometricLock = enabled) } }
-    fun toggleRoundUp(enabled: Boolean) = viewModelScope.launch { repo.updateSettings { it.copy(roundUpSavings = enabled) } }
+    fun toggleRoundUp(enabled: Boolean) = viewModelScope.launch { repo.setRoundUpSavings(enabled) }
+
+    // Named savings goals ----------------------------------------------
+    fun saveSavingsGoal(
+        existing: SavingsGoalEntity?,
+        name: String,
+        target: Double,
+        deadline: Long? = null,
+        color: String = "#0B8F68"
+    ) = viewModelScope.launch {
+        if (name.isBlank() || target <= 0.0) return@launch
+        repo.upsertSavingsGoal(
+            (existing ?: SavingsGoalEntity(name = name, targetAmount = target)).copy(
+                name = name.trim(), targetAmount = target, deadline = deadline, color = color
+            )
+        )
+    }
+
+    fun deleteSavingsGoal(goal: SavingsGoalEntity) = viewModelScope.launch { repo.deleteSavingsGoal(goal) }
+
+    fun contributeToGoal(goal: SavingsGoalEntity, amount: Double, onResult: (Boolean) -> Unit = {}) =
+        viewModelScope.launch { onResult(repo.contributeToGoal(goal, amount)) }
 
     fun suggestCategory(text: String): String = ExpenseCategorizer.suggest(text)
     fun parseSms(text: String): SmsParser.Result = SmsParser.parse(text)
@@ -228,7 +288,7 @@ class SmartSavingsViewModel(
         container?.let { SecureStore.passphrase(it.context) } != null
 
     suspend fun syncNow(token: String): Result<SyncOutcome> = runCatching {
-        requireNotNull(container) { "Synchronisation indisponible" }.syncEngine.sync(token)
+        requireNotNull(container) { AppStrings.get(R.string.sync_unavailable) }.syncEngine.sync(token)
     }
 
     private val sheetsService = SheetsService()
@@ -253,19 +313,19 @@ class SmartSavingsViewModel(
     }
 
     suspend fun driveHistory(token: String): Result<List<DriveFile>> = runCatching {
-        requireNotNull(container) { "Synchronisation indisponible" }.syncEngine.listHistory(token)
+        requireNotNull(container) { AppStrings.get(R.string.sync_unavailable) }.syncEngine.listHistory(token)
     }
 
     suspend fun testDriveConnection(token: String): Result<String> = runCatching {
-        requireNotNull(container) { "Synchronisation indisponible" }.syncEngine.testConnection(token)
+        requireNotNull(container) { AppStrings.get(R.string.sync_unavailable) }.syncEngine.testConnection(token)
     }
 
     suspend fun recreateDriveBackup(token: String): Result<SyncOutcome> = runCatching {
-        requireNotNull(container) { "Synchronisation indisponible" }.syncEngine.recreateBackup(token)
+        requireNotNull(container) { AppStrings.get(R.string.sync_unavailable) }.syncEngine.recreateBackup(token)
     }
 
     suspend fun restoreFromDrive(token: String, file: DriveFile): Result<SyncOutcome> = runCatching {
-        requireNotNull(container) { "Synchronisation indisponible" }.syncEngine.restore(token, file)
+        requireNotNull(container) { AppStrings.get(R.string.sync_unavailable) }.syncEngine.restore(token, file)
     }
 
     fun recordSyncError(message: String) = viewModelScope.launch {
@@ -293,62 +353,58 @@ class SmartSavingsViewModel(
         val ef = emergencyFund.value
         val plan = goalPlan.value
         return when {
-            listOf("safe", "combien", "depens", "dépenser", "aujourd", "jour").any { q.contains(it) } ->
-                "Safe-to-spend: ${MoneyFormatter.format(safe.daily, currency)}/jour, ${MoneyFormatter.format(safe.remainingThisMonth, currency)} restants ce mois (${safe.daysLeft} jours)."
-            listOf("net", "patrimoine", "worth").any { q.contains(it) } ->
-                "Net worth: ${MoneyFormatter.format(nw.total, currency)} (épargne ${MoneyFormatter.format(nw.savings, currency)} + on me doit ${MoneyFormatter.format(nw.owedToMe, currency)} - je dois ${MoneyFormatter.format(nw.iOwe, currency)})."
-            listOf("urgence", "emergency", "fonds").any { q.contains(it) } ->
-                "Fonds d'urgence: ${String.format("%.1f", ef.monthsCovered)} mois couverts / cible ${ef.targetMonths} mois. Manque ${MoneyFormatter.format(ef.gap, currency)}."
-            listOf("objectif", "goal", "eparg", "éparg").any { q.contains(it) } ->
-                if (plan.monthsToGoal == Int.MAX_VALUE) "Objectif: augmentez vos revenus ou réduisez les dépenses pour atteindre l'objectif."
-                else "Objectif: ${MoneyFormatter.format(plan.monthlyNeeded, currency)}/mois pendant ~${plan.monthsToGoal} mois."
-            listOf("abonnement", "subscription").any { q.contains(it) } ->
-                subscriptions.value.takeIf { it.isNotEmpty() }?.joinToString("; ") { "${it.name} ~${MoneyFormatter.format(it.amount, currency)} (${it.count}x)" }
-                    ?: "Aucun abonnement récurrent détecté."
-            listOf("score", "santé", "health").any { q.contains(it) } ->
-                "Score santé: ${d.healthScore}/100 (${HealthScore.label(d.healthScore)})."
-            else ->
-                "Je peux répondre sur: safe-to-spend, net worth, fonds d'urgence, objectif, abonnements, score santé."
+            listOf("safe", "combien", "depens", "dépenser", "aujourd", "jour", "تقدر", "صرف").any { q.contains(it) } ->
+                AppStrings.get(R.string.ask_safe, MoneyFormatter.format(safe.daily, currency),
+                    MoneyFormatter.format(safe.remainingThisMonth, currency), safe.daysLeft)
+            listOf("net", "patrimoine", "worth", "الثروة", "صافي").any { q.contains(it) } ->
+                AppStrings.get(R.string.ask_net, MoneyFormatter.format(nw.total, currency),
+                    MoneyFormatter.format(nw.savings, currency), MoneyFormatter.format(nw.owedToMe, currency),
+                    MoneyFormatter.format(nw.iOwe, currency))
+            listOf("urgence", "emergency", "fonds", "الطوارئ").any { q.contains(it) } ->
+                AppStrings.get(R.string.ask_emergency, "%.1f".format(ef.monthsCovered), ef.targetMonths,
+                    MoneyFormatter.format(ef.gap, currency))
+            listOf("objectif", "goal", "eparg", "éparg", "الهدف", "ادخار").any { q.contains(it) } ->
+                if (plan.monthsToGoal == Int.MAX_VALUE) AppStrings.get(R.string.ask_goal_reached)
+                else AppStrings.get(R.string.ask_goal, MoneyFormatter.format(plan.monthlyNeeded, currency), plan.monthsToGoal)
+            listOf("abonnement", "subscription", "اشتراك").any { q.contains(it) } ->
+                subscriptions.value.takeIf { it.isNotEmpty() }?.joinToString("; ") {
+                    AppStrings.get(R.string.ask_sub_item, it.name, MoneyFormatter.format(it.amount, currency), it.count)
+                } ?: AppStrings.get(R.string.ask_subs_none)
+            listOf("score", "santé", "health", "الصحة").any { q.contains(it) } ->
+                AppStrings.get(R.string.ask_score, d.healthScore, HealthScore.label(d.healthScore))
+            else -> AppStrings.get(R.string.ask_help)
         }
     }
 
     fun exportCsv(onReady: (String) -> Unit) = viewModelScope.launch { onReady(repo.exportCsv()) }
 
-    fun importCsv(raw: String) = viewModelScope.launch {
-        runCatching {
-            val lines = raw.lineSequence().filter { it.isNotBlank() }.toList()
-            if (lines.isEmpty()) return@launch
-            val body = if (lines.first().lowercase().contains("date") && lines.first().lowercase().contains("amount")) lines.drop(1) else lines
-            for (line in body) {
-                val cols = parseCsvLine(line)
-                if (cols.size < 4) continue
-                val date = runCatching { java.time.LocalDate.parse(cols[0].trim()).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrElse { System.currentTimeMillis() }
-                val category = cols.getOrNull(1)?.trim().orEmpty().ifBlank { "Other" }
-                val note = cols.getOrNull(2)?.trim().orEmpty()
-                val amount = cols.getOrNull(3)?.replace(',', '.')?.toDoubleOrNull() ?: continue
-                val source = cols.getOrNull(5)?.trim().orEmpty().ifBlank { "import" }
-                if (amount > 0) repo.addExpense(amount, category, note, source, date)
-            }
-        }
+    /** Preview CSV rows with detected/mapped columns, deduplication and validation. */
+    fun previewCsv(raw: String, mapping: CsvImporter.ColumnMapping? = null): CsvImporter.ImportPreview =
+        CsvImporter.preview(raw, existing = expenses.value, mappingOverride = mapping)
+
+    /** Imports only the previewed rows; returns the created ids so the import can be undone. */
+    fun commitCsvImport(
+        preview: CsvImporter.ImportPreview,
+        onDone: (List<Long>) -> Unit = {}
+    ) = viewModelScope.launch {
+        val ids = preview.rows.map { row ->
+            repo.addExpense(row.amount, row.category, row.note, row.source, row.date)
+        }.filter { it > 0L }
+        lastImportedIds = ids
+        onDone(ids)
     }
 
-    private fun parseCsvLine(line: String): List<String> {
-        val out = mutableListOf<String>()
-        val cur = StringBuilder()
-        var inQuotes = false
-        var i = 0
-        while (i < line.length) {
-            val c = line[i]
-            when {
-                c == '"' && inQuotes && i + 1 < line.length && line[i + 1] == '"' -> { cur.append('"'); i++ }
-                c == '"' -> inQuotes = !inQuotes
-                c == ',' && !inQuotes -> { out += cur.toString(); cur.clear() }
-                else -> cur.append(c)
-            }
-            i++
-        }
-        out += cur.toString()
-        return out
+    fun undoCsvImport(onDone: () -> Unit = {}) = viewModelScope.launch {
+        lastImportedIds.forEach { repo.deleteExpenseById(it) }
+        lastImportedIds = emptyList()
+        onDone()
+    }
+
+    /** Backwards-compatible one-shot CSV import used by the legacy settings picker. */
+    fun importCsv(raw: String, onDone: (Int) -> Unit = {}) {
+        val preview = previewCsv(raw)
+        if (!preview.ready) return onDone(0)
+        commitCsvImport(preview) { onDone(it.size) }
     }
 
     companion object {

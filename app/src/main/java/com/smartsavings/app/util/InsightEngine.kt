@@ -1,14 +1,13 @@
 package com.smartsavings.app.util
 
+import com.smartsavings.app.R
 import com.smartsavings.app.data.DashboardSummary
 import com.smartsavings.app.data.DebtEntity
 import com.smartsavings.app.data.ExpenseEntity
-import com.smartsavings.app.util.HealthScore
-import com.smartsavings.app.util.FinanceTools
 
 data class Insight(val title: String, val message: String, val icon: String, val tone: String = "info")
 
-/** Rule-based, fully on-device predictions and alerts. */
+/** Rule-based, fully on-device predictions and alerts. All copy is localized via [AppStrings]. */
 object InsightEngine {
     fun generate(
         summary: DashboardSummary,
@@ -19,47 +18,45 @@ object InsightEngine {
         val out = mutableListOf<Insight>()
         val income = summary.monthIncome
         val spent = summary.monthExpenses
-        val projection = summary.projectedMonthEnd
+        val projection = summary.projectedMonthSpending
 
-        summary.healthScore.let { score ->
-            out += Insight(
-                "Score de santé",
-                "Score global : ${score}/100 — ${HealthScore.label(score)}.",
-                "💯",
-                HealthScore.tone(score)
-            )
-        }
+        out += Insight(
+            AppStrings.get(R.string.insight_health_title),
+            AppStrings.get(R.string.insight_health_msg, summary.healthScore, HealthScore.label(summary.healthScore)),
+            "💯",
+            HealthScore.tone(summary.healthScore)
+        )
 
         if (income <= 0.0) {
             out += Insight(
-                "Ajoutez vos revenus",
-                "Renseignez une source de revenu pour voir votre solde et vos alertes.",
+                AppStrings.get(R.string.insight_add_income_title),
+                AppStrings.get(R.string.insight_add_income_msg),
                 "💼"
             )
         } else if (spent > income) {
             out += Insight(
-                "Dépenses > revenus",
-                "Vous avez déjà dépassé vos revenus ce mois-ci de ${MoneyFormatter.format(spent - income)}.",
+                AppStrings.get(R.string.insight_over_title),
+                AppStrings.get(R.string.insight_over_msg, MoneyFormatter.format(spent - income)),
                 "⚠️", "danger"
             )
         } else if (income - spent < income * 0.15) {
             out += Insight(
-                "Marge faible",
-                "Il vous reste ${MoneyFormatter.format(income - spent)} jusqu'à la fin du mois.",
+                AppStrings.get(R.string.insight_tight_title),
+                AppStrings.get(R.string.insight_tight_msg, MoneyFormatter.format(income - spent)),
                 "👀", "warn"
             )
         } else {
             out += Insight(
-                "Bon rythme",
-                "Vous avez gardé ${MoneyFormatter.format(income - spent)} ce mois-ci. Continuez !",
+                AppStrings.get(R.string.insight_good_title),
+                AppStrings.get(R.string.insight_good_msg, MoneyFormatter.format(income - spent)),
                 "✅", "good"
             )
         }
 
         if (projection > income && income > 0) {
             out += Insight(
-                "Projection fin de mois",
-                "Au rythme actuel, vous finirez autour de ${MoneyFormatter.format(projection)} de dépenses.",
+                AppStrings.get(R.string.insight_projection_title),
+                AppStrings.get(R.string.insight_projection_msg, MoneyFormatter.format(projection)),
                 "📈", "warn"
             )
         }
@@ -72,10 +69,9 @@ object InsightEngine {
             val worst = outliers.maxByOrNull { it.amount }
             if (worst != null) {
                 out += Insight(
-                    "Dépense inhabituelle",
-                    "Anomalie détectée : ${MoneyFormatter.format(worst.amount)} (${worst.category})",
-                    "🚨",
-                    "warn"
+                    AppStrings.get(R.string.insight_anomaly_title),
+                    AppStrings.get(R.string.insight_anomaly_msg, MoneyFormatter.format(worst.amount), worst.category),
+                    "🚨", "warn"
                 )
             }
         }
@@ -83,18 +79,17 @@ object InsightEngine {
         if (summary.monthIncome > 0.0) {
             val wantsBudget = summary.monthIncome * 0.3
             out += Insight(
-                "Budget adaptatif",
-                "Règle 50/30/20 : ${MoneyFormatter.format(wantsBudget)} prévus pour vos envies ce mois-ci.",
-                "🎯",
-                "info"
+                AppStrings.get(R.string.insight_502020_title),
+                AppStrings.get(R.string.insight_502020_msg, MoneyFormatter.format(wantsBudget)),
+                "🎯", "info"
             )
         }
 
         val top = summary.categorySpending.maxByOrNull { it.value }
         if (top != null) {
             out += Insight(
-                "Catégorie la plus coûteuse",
-                "${top.key} représente ${MoneyFormatter.format(top.value)} ce mois-ci.",
+                AppStrings.get(R.string.insight_top_title),
+                AppStrings.get(R.string.insight_top_msg, top.key, MoneyFormatter.format(top.value)),
                 "🔍"
             )
         }
@@ -103,8 +98,13 @@ object InsightEngine {
             val spentInCategory = summary.categorySpending[b.category] ?: 0.0
             if (b.monthlyLimit > 0 && spentInCategory > b.monthlyLimit * 0.8) {
                 out += Insight(
-                    "Budget ${b.category}",
-                    "${"%.0f".format(spentInCategory / b.monthlyLimit * 100)} % utilisé (${MoneyFormatter.format(spentInCategory)} / ${MoneyFormatter.format(b.monthlyLimit)}).",
+                    AppStrings.get(R.string.insight_budget_title, b.category),
+                    AppStrings.get(
+                        R.string.insight_budget_msg,
+                        "%.0f".format(spentInCategory / b.monthlyLimit * 100),
+                        MoneyFormatter.format(spentInCategory),
+                        MoneyFormatter.format(b.monthlyLimit)
+                    ),
                     "🎯", if (spentInCategory > b.monthlyLimit) "danger" else "warn"
                 )
             }
@@ -114,60 +114,64 @@ object InsightEngine {
             val remaining = summary.savingsGoal - summary.savingsCurrent
             val needed = remaining / 30.0
             out += Insight(
-                "Objectif épargne",
-                if (remaining <= 0) "Objectif atteint, bravo ! 🎉"
-                else "Encore ${MoneyFormatter.format(remaining)}. ~${MoneyFormatter.format(needed)}/jour sur 30 jours.",
+                AppStrings.get(R.string.insight_goal_title),
+                if (remaining <= 0) AppStrings.get(R.string.insight_goal_reached)
+                else AppStrings.get(R.string.insight_goal_msg, MoneyFormatter.format(remaining), MoneyFormatter.format(needed)),
                 "🏦", if (remaining <= 0) "good" else "info"
             )
         }
 
         if (summary.streak >= 3) {
-            out += Insight("Série en cours", "${summary.streak} jours d'affilée avec une dépense notée.", "🔥", "good")
+            out += Insight(
+                AppStrings.get(R.string.insight_streak_title),
+                AppStrings.get(R.string.insight_streak_msg, summary.streak),
+                "🔥", "good"
+            )
         }
 
         debtSummary?.let { debtsSummary ->
             if (debtsSummary.overdueCount > 0) {
                 out += Insight(
-                    "Échéance en retard",
-                    "${debtsSummary.overdueCount} crédit(s) dépassé(s). Ouvrez Crédits pour relancer un paiement.",
+                    AppStrings.get(R.string.insight_overdue_title),
+                    AppStrings.get(R.string.insight_overdue_msg, debtsSummary.overdueCount),
                     "⏰", "danger"
                 )
             } else if (debtsSummary.dueSoonCount > 0) {
                 out += Insight(
-                    "Échéance proche",
-                    "${debtsSummary.dueSoonCount} crédit(s) arrivent à échéance cette semaine.",
+                    AppStrings.get(R.string.insight_duesoon_title),
+                    AppStrings.get(R.string.insight_duesoon_msg, debtsSummary.dueSoonCount),
                     "📅", "warn"
                 )
             }
 
             if (debtsSummary.iOwe > 0.0) {
                 val interestLine = if (debtsSummary.monthlyInterestCost > 0.0) {
-                    " Coût estimé des intérêts : ${MoneyFormatter.format(debtsSummary.monthlyInterestCost)}/mois."
+                    AppStrings.get(R.string.insight_interest_msg, MoneyFormatter.format(debtsSummary.monthlyInterestCost))
                 } else ""
                 out += Insight(
-                    "Dettes à rembourser",
-                    "Vous devez ${MoneyFormatter.format(debtsSummary.iOwe)}.$interestLine",
+                    AppStrings.get(R.string.insight_iowe_title),
+                    AppStrings.get(R.string.insight_iowe_msg, MoneyFormatter.format(debtsSummary.iOwe), interestLine),
                     "💳", if (debtsSummary.monthlyInterestCost > 0.0) "warn" else "info"
                 )
             }
 
             if (debtsSummary.owedToMe > 0.0) {
                 out += Insight(
-                    "Argent à récupérer",
-                    "On vous doit ${MoneyFormatter.format(debtsSummary.owedToMe)} au total.",
+                    AppStrings.get(R.string.insight_owedtome_title),
+                    AppStrings.get(R.string.insight_owedtome_msg, MoneyFormatter.format(debtsSummary.owedToMe)),
                     "🤝", "good"
                 )
             }
 
             when {
                 debtsSummary.net < 0.0 -> out += Insight(
-                    "Position nette négative",
-                    "Vos dettes dépassent ce qu'on vous doit de ${MoneyFormatter.format(-debtsSummary.net)}.",
+                    AppStrings.get(R.string.insight_negative_title),
+                    AppStrings.get(R.string.insight_negative_msg, MoneyFormatter.format(-debtsSummary.net)),
                     "📉", "warn"
                 )
                 debtsSummary.net > 0.0 -> out += Insight(
-                    "Position nette positive",
-                    "Après compensation, votre solde crédits est de ${MoneyFormatter.format(debtsSummary.net)}.",
+                    AppStrings.get(R.string.insight_positive_title),
+                    AppStrings.get(R.string.insight_positive_msg, MoneyFormatter.format(debtsSummary.net)),
                     "📈", "good"
                 )
             }
@@ -176,31 +180,50 @@ object InsightEngine {
             val target = DebtMath.avalancheOrder(debts).firstOrNull { it.interestRate > 0.0 }
             if (target != null) {
                 out += Insight(
-                    "Stratégie avalanche",
-                    "Remboursez d'abord ${target.person} (${"%.1f".format(target.interestRate)} %). " +
-                        "Reste ${MoneyFormatter.format(DebtMath.remaining(target))}.",
+                    AppStrings.get(R.string.insight_avalanche_title),
+                    AppStrings.get(
+                        R.string.insight_avalanche_msg,
+                        target.person.ifBlank { "?" },
+                        "%.1f".format(target.interestRate),
+                        MoneyFormatter.format(DebtMath.remaining(target))
+                    ),
                     "🏔️", "info"
                 )
             }
         }
 
-        // AI Budget Advisor / smart tips
         if (summary.monthIncome > 0 && summary.monthExpenses > 0) {
             val safe = FinanceTools.safeToSpend(summary.monthIncome, summary.monthExpenses)
-            out += Insight("Safe-to-spend", "Vous pouvez dépenser environ ${MoneyFormatter.format(safe.daily)}/jour pour le reste du mois.", "🧭", "info")
+            out += Insight(
+                AppStrings.get(R.string.insight_safe_title),
+                AppStrings.get(R.string.insight_safe_msg, MoneyFormatter.format(safe.daily)),
+                "🧭", "info"
+            )
             val ef = FinanceTools.emergencyFund(summary.savingsCurrent, summary.monthExpenses)
             if (ef.monthsCovered < 1.0) {
-                out += Insight("Fonds d'urgence", "Couvrez au moins 1 mois de dépenses. Manque ${MoneyFormatter.format(ef.gap)} pour 6 mois.", "🛟", "warn")
+                out += Insight(
+                    AppStrings.get(R.string.insight_emergency_title),
+                    AppStrings.get(R.string.insight_emergency_msg, MoneyFormatter.format(ef.gap)),
+                    "🛟", "warn"
+                )
             }
-            val top = summary.categorySpending.maxByOrNull { it.value }
-            if (top != null && summary.monthExpenses > 0 && top.value / summary.monthExpenses > 0.4) {
-                out += Insight("Conseil budget", "Réduisez ${top.key} de 10% pour économiser ~${MoneyFormatter.format(top.value * 0.1)} ce mois-ci.", "💡", "warn")
+            val topCat = summary.categorySpending.maxByOrNull { it.value }
+            if (topCat != null && summary.monthExpenses > 0 && topCat.value / summary.monthExpenses > 0.4) {
+                out += Insight(
+                    AppStrings.get(R.string.insight_tip_title),
+                    AppStrings.get(R.string.insight_tip_msg, topCat.key, MoneyFormatter.format(topCat.value * 0.1)),
+                    "💡", "warn"
+                )
             }
         }
         val subs = FinanceTools.detectSubscriptions(expenses)
         if (subs.isNotEmpty()) {
             val s = subs.first()
-            out += Insight("Abonnement détecté", "${s.name} revient ~${MoneyFormatter.format(s.amount)} (${s.count}x). Vérifiez s'il est utile.", "🔁", "info")
+            out += Insight(
+                AppStrings.get(R.string.insight_sub_title),
+                AppStrings.get(R.string.insight_sub_msg, s.name, MoneyFormatter.format(s.amount), s.count),
+                "🔁", "info"
+            )
         }
         return out
     }

@@ -20,7 +20,9 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import com.smartsavings.app.R
 import com.smartsavings.app.data.SmartSavingsDatabase
+import com.smartsavings.app.util.AppStrings
 import com.smartsavings.app.util.DateUtils
 import com.smartsavings.app.util.MoneyFormatter
 import com.smartsavings.app.util.SalaryCalculator
@@ -40,14 +42,20 @@ class SmartSavingsWidget : GlanceAppWidget() {
 
         provideContent {
             GlanceTheme {
-                WidgetContent(balance, settings.savingsCurrent, settings.savingsGoal, settings.currency)
+                val balanceLabel = AppStrings.get(R.string.widget_balance, MoneyFormatter.compact(balance, settings.currency))
+            val savingsLabel = AppStrings.get(
+                R.string.widget_savings,
+                if (settings.savingsGoal > 0) ((settings.savingsCurrent / settings.savingsGoal) * 100).toInt().coerceIn(0, 100) else 0,
+                MoneyFormatter.compact(settings.savingsCurrent, settings.currency)
+            )
+            WidgetContent(balanceLabel, savingsLabel)
             }
         }
     }
 }
 
 @Composable
-private fun WidgetContent(balance: Double, savings: Double, goal: Double, currency: String) {
+private fun WidgetContent(balanceLabel: String, savingsLabel: String) {
     Column(
         modifier = GlanceModifier.fillMaxSize().background(GlanceTheme.colors.primaryContainer).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -55,10 +63,9 @@ private fun WidgetContent(balance: Double, savings: Double, goal: Double, curren
     ) {
         Text("Smart Savings", style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontWeight = FontWeight.Bold, fontSize = 14.sp))
         Spacer(GlanceModifier.height(8.dp))
-        Text("Solde: ${MoneyFormatter.compact(balance, currency)}", style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 16.sp, fontWeight = FontWeight.Medium))
+        Text(balanceLabel, style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 16.sp, fontWeight = FontWeight.Medium))
         Spacer(GlanceModifier.height(4.dp))
-        val pct = if (goal > 0) ((savings / goal) * 100).toInt().coerceIn(0, 100) else 0
-        Text("Épargne: $pct% (${MoneyFormatter.compact(savings, currency)})", style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 13.sp))
+        Text(savingsLabel, style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 13.sp))
     }
 }
 

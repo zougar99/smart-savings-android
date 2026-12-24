@@ -36,12 +36,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.smartsavings.app.R
 import com.smartsavings.app.ui.SmartSavingsViewModel
 import com.smartsavings.app.ui.components.SectionCard
 import com.smartsavings.app.util.ExpenseCategorizer
+import com.smartsavings.app.util.Money
 import com.smartsavings.app.util.OcrHelper
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -51,6 +54,7 @@ fun AddExpenseScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier, o
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by vm.settings.collectAsState()
+    val currency = settings?.currency ?: "MAD"
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Food") }
@@ -73,8 +77,8 @@ fun AddExpenseScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier, o
     val launchVoice: () -> Unit = {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-MA")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Dites le montant et la dépense")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.voice_prompt))
         }
         voiceLauncher.launch(intent)
     }
@@ -92,18 +96,18 @@ fun AddExpenseScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier, o
             val scan = runCatching { OcrHelper.scan(bitmap) }.getOrNull()
             ocrBusy = false
             if (scan == null) {
-                ocrHint = "Lecture impossible, réessayez avec plus de lumière."
+                ocrHint = context.getString(R.string.receipt_error)
                 return@launch
             }
             scan.amount?.let { amount = formatAmount(it) }
             if (!scan.merchant.isNullOrBlank()) note = scan.merchant
-            if (note.isBlank()) note = "Reçu scanné"
+            if (note.isBlank()) note = context.getString(R.string.scan_receipt)
             category = scan.category
             source = "ocr"
             ocrHint = if (scan.amount != null) {
-                "Reçu lu · confiance ${(scan.confidence * 100).toInt()} %"
+                context.getString(R.string.receipt_read, (scan.confidence * 100).toInt())
             } else {
-                "Aucun montant détecté, vérifiez la saisie."
+                context.getString(R.string.receipt_no_amount)
             }
         }
     }
@@ -116,10 +120,11 @@ fun AddExpenseScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier, o
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        SectionCard("Nouvelle dépense") {
+        SectionCard(stringResource(R.string.new_expense)) {
             OutlinedTextField(
                 value = amount, onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
-                label = { Text("Montant (MAD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                label = { Text(stringResource(R.string.amount_hint, currency)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(), singleLine = true
             )
             OutlinedTextField(
@@ -127,9 +132,9 @@ fun AddExpenseScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier, o
                     note = it
                     if (it.length >= 3) category = vm.suggestCategory(it)
                 },
-                label = { Text("Note / marchand") }, modifier = Modifier.fillMaxWidth()
+                label = { Text(stringResource(R.string.note_merchant_label)) }, modifier = Modifier.fillMaxWidth()
             )
-            Text("Catégorie")
+            Text(stringResource(R.string.category))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 ExpenseCategorizer.categories.forEach { c ->
                     FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) })
@@ -141,7 +146,7 @@ fun AddExpenseScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier, o
                         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                             PackageManager.PERMISSION_GRANTED
                         if (granted) launchVoice() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                    }) { Text("🎙️ Voix") }
+                    }) { Text("🎙️ " + stringResource(R.string.voice)) }
                 }
                 OutlinedButton(
                     enabled = !ocrBusy,
@@ -155,9 +160,9 @@ fun AddExpenseScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier, o
                     if (ocrBusy) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Lecture…")
+                        Text(stringResource(R.string.reading))
                     } else {
-                        Text("📷 Scanner un reçu")
+                        Text("📷 " + stringResource(R.string.scan_receipt))
                     }
                 }
             }
@@ -167,19 +172,19 @@ fun AddExpenseScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier, o
             Button(
                 onClick = {
                     val value = amount.replace(',', '.').toDoubleOrNull() ?: return@Button
-                    vm.addExpense(value, category, note.trim(), source)
+                    vm.addExpense(Money.round(value), category, note.trim(), source)
                     amount = ""; note = ""; category = "Food"; source = "manual"; smsText = ""; ocrHint = null
                     onSaved()
                 },
                 enabled = amount.replace(',', '.').toDoubleOrNull()?.let { it > 0 } == true,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Enregistrer la dépense") }
+            ) { Text(stringResource(R.string.save_expense)) }
         }
 
-        SectionCard("Analyse SMS bancaire") {
+        SectionCard(stringResource(R.string.sms_analysis_card)) {
             OutlinedTextField(
                 value = smsText, onValueChange = { smsText = it },
-                label = { Text("Collez le SMS bancaire ici") }, modifier = Modifier.fillMaxWidth(), minLines = 3
+                label = { Text(stringResource(R.string.paste_sms_hint)) }, modifier = Modifier.fillMaxWidth(), minLines = 3
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
@@ -188,12 +193,9 @@ fun AddExpenseScreen(vm: SmartSavingsViewModel, modifier: Modifier = Modifier, o
                     parsed.merchant?.let { note = it }
                     category = parsed.category
                     source = "sms"
-                }) { Text("Analyser SMS") }
+                }) { Text(stringResource(R.string.analyze_sms)) }
             }
-            Text(
-                "Astuce: collez un SMS reçu de votre banque, l'app extrait montant, marchand et catégorie.",
-                style = MaterialTheme.typography.bodySmall
-            )
+            Text(stringResource(R.string.sms_tip), style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.height(20.dp))
     }

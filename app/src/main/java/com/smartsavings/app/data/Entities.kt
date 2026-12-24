@@ -1,6 +1,7 @@
 package com.smartsavings.app.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.UUID
 
@@ -88,6 +89,31 @@ data class SyncStateEntity(
     val encryptBackups: Boolean = false,
     val lastError: String? = null,
     val lastResult: String? = null
+)
+
+/** Reversible round-up set aside for one specific expense. */
+@Entity(
+    tableName = "round_ups",
+    indices = [Index(value = ["expenseId"], unique = true)]
+)
+data class RoundUpEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val expenseId: Long,
+    val amount: Double,
+    val date: Long,
+    val active: Boolean = true
+)
+
+/** A named savings goal (emergency fund, trip, purchase...) with target and deadline. */
+@Entity(tableName = "savings_goals")
+data class SavingsGoalEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val targetAmount: Double,
+    val currentAmount: Double = 0.0,
+    val deadline: Long? = null,
+    val color: String = "#0B8F68",
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 /** Hash of an auto-imported SMS so we never add the same expense twice. */

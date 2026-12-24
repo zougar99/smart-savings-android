@@ -13,8 +13,8 @@ android {
         applicationId = "com.smartsavings.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.2.2"
+        versionCode = 16
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Optional: only needed if you later add a backend that refreshes tokens offline.
         buildConfigField("String", "DRIVE_WEB_CLIENT_ID", "\"${providers.gradleProperty("driveWebClientId").orElse("").get()}\"")
@@ -40,6 +40,10 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
@@ -73,4 +77,6 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    testImplementation("androidx.room:room-testing:2.6.1")
 }

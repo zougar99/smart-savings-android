@@ -25,19 +25,24 @@ object SecureStore {
 
     private fun get(context: Context): SharedPreferences =
         prefs ?: synchronized(this) {
-            prefs ?: run {
-                val masterKey = MasterKey.Builder(context.applicationContext)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build()
-                EncryptedSharedPreferences.create(
-                    context.applicationContext,
-                    NAME,
-                    masterKey,
-                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                ).also { prefs = it }
-            }
+            prefs ?: open(context.applicationContext).also { prefs = it }
         }
+
+    /** Recovers once from a corrupted keystore/prefs file (e.g. after an incomplete restore). */
+    private fun open(context: Context): SharedPreferences {
+        fun create() = EncryptedSharedPreferences.create(
+            context,
+            NAME,
+            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        return runCatching { create() }.getOrElse {
+            runCatching { context.deleteSharedPreferences(NAME) }
+            prefs = null
+            create()
+        }
+    }
 
     fun saveToken(context: Context, token: String) = get(context).edit().putString(KEY_TOKEN, token).apply()
     fun token(context: Context): String? = get(context).getString(KEY_TOKEN, null)

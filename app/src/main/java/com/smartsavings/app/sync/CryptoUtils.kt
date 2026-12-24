@@ -30,7 +30,7 @@ object CryptoUtils {
     fun decrypt(wrapped: String, passphrase: String): String {
         val raw = wrapped.trimStart().removePrefix(PREFIX)
         val packed = Base64.decode(raw, Base64.DEFAULT)
-        require(packed.size > SALT_BYTES + IV_BYTES) { "Backup chiffré invalide." }
+        require(packed.size > SALT_BYTES + IV_BYTES) { "Invalid encrypted backup." }
         val salt = packed.copyOfRange(0, SALT_BYTES)
         val iv = packed.copyOfRange(SALT_BYTES, SALT_BYTES + IV_BYTES)
         val payload = packed.copyOfRange(SALT_BYTES + IV_BYTES, packed.size)

@@ -1,5 +1,6 @@
 package com.smartsavings.app.util
 
+import com.smartsavings.app.R
 import com.smartsavings.app.data.CategoryBudgetEntity
 import com.smartsavings.app.data.DebtEntity
 import com.smartsavings.app.data.ExpenseEntity
@@ -98,17 +99,17 @@ object FinanceTools {
     }
 
     fun spendingPersona(categorySpending: Map<String, Double>): String {
-        if (categorySpending.isEmpty()) return "Nouveau"
-        val total = categorySpending.values.sum().takeIf { it > 0 } ?: return "Nouveau"
-        val top = categorySpending.maxByOrNull { it.value } ?: return "Équilibré"
+        if (categorySpending.isEmpty()) return AppStrings.get(R.string.persona_new)
+        val total = categorySpending.values.sum().takeIf { it > 0 } ?: return AppStrings.get(R.string.persona_new)
+        val top = categorySpending.maxByOrNull { it.value } ?: return AppStrings.get(R.string.persona_balanced)
         val ratio = top.value / total
         return when {
-            top.key.equals("Food", true) && ratio > 0.4 -> "Foodie"
-            top.key.equals("Transport", true) && ratio > 0.35 -> "Mobile"
-            top.key.equals("Bills", true) && ratio > 0.35 -> "Organisé"
-            top.key.equals("Rent", true) && ratio > 0.45 -> "Foyer"
-            ratio < 0.3 -> "Équilibré"
-            else -> "Focus ${top.key}"
+            top.key.equals("Food", true) && ratio > 0.4 -> AppStrings.get(R.string.persona_foodie)
+            top.key.equals("Transport", true) && ratio > 0.35 -> AppStrings.get(R.string.persona_mobile)
+            top.key.equals("Bills", true) && ratio > 0.35 -> AppStrings.get(R.string.persona_organized)
+            top.key.equals("Rent", true) && ratio > 0.45 -> AppStrings.get(R.string.persona_home)
+            ratio < 0.3 -> AppStrings.get(R.string.persona_balanced)
+            else -> AppStrings.get(R.string.persona_focus, top.key)
         }
     }
 
